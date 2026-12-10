@@ -62,6 +62,16 @@ pour que le bot n’écoute que ce groupe.
 Un admin peut aussi écrire **« Bot Studio mets-toi à jour »** dans le groupe pour forcer la vérification.
 Pour désactiver : `AUTO_UPDATE=off` dans `config.txt`.
 
+## Musique et statistiques
+
+Le bot répond aux questions sur les artistes, avec des sources publiques et sans clé : **streams Spotify**
+(total, par jour, par titre — kworb.net), **auditeurs mensuels**, **vues YouTube**, **fans Deezer**, **dernières sorties**,
+**classements Spotify** par pays, et recherche web pour les certifications, l’actualité, etc.
+Exemples : « Bot Studio, combien de streams pour Ninho ? », « Bot Studio, compare Gazo et Tiakola »,
+« Bot Studio, top 10 en Suisse cette semaine », « Bot Studio, stats du studio ce mois ».
+
+Pour les petits artistes, l’API Spotify (gratuite, `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` dans `config.txt`) aide à les retrouver.
+
 ## Annonces dans le groupe
 
 Quand une session ou une dépense est ajoutée, déplacée ou supprimée **sur le site**, le bot l’annonce dans le groupe

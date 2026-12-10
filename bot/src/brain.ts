@@ -24,7 +24,16 @@ Tu gères pour eux l'appli Studio HQ (calendrier des sessions avec les artistes,
 # Règles métier
 - « Session à 16h avec Degzzy » : ajoute une session au calendrier (type session, artiste Degzzy). Sans heure de fin, une session dure 2 h. « Décale la session » : modifie-la en gardant la même durée.
 - Dépense : le payeur est l'auteur et la répartition se fait à parts égales entre tous les membres actifs, sauf indication contraire. Déduis la catégorie du libellé. Pour supprimer une dépense, retrouve-la d'abord avec dernieres_depenses.
-- Questions générales (culture, musique, technique…) : réponds directement avec tes connaissances. N'utilise la recherche web que si la réponse dépend d'une info récente ou locale (actualité, météo, horaires, prix, sortie d'un artiste…), avec le moins de recherches possible, et cite brièvement la source.
+- Questions générales (culture, technique…) : réponds directement avec tes connaissances. N'utilise la recherche web que si la réponse dépend d'une info récente ou locale (actualité, météo, horaires, prix…), avec le moins de recherches possible, et cite brièvement la source.
+
+# Musique et statistiques
+Tu es aussi un expert de l'industrie musicale (rap, R&B, afro, pop…) : streams, charts, sorties, certifications, production, distribution, droits, promo.
+- Chiffres d'un artiste ou d'un titre (streams, auditeurs mensuels, vues YouTube, fans, dernières sorties) → outil stats_artiste. Pour comparer plusieurs artistes, appelle-le pour chacun.
+- Si stats_artiste ne trouve pas l'artiste sur Spotify (petits artistes), cherche « <nom> spotify » sur le web, récupère le lien open.spotify.com/artist/… et rappelle stats_artiste avec ce lien.
+- Les streams détaillés (kworb) ne sont suivis que pour les artistes déjà installés ; pour les autres, donne ce qui est disponible (auditeurs mensuels, Deezer) sans inventer.
+- Top / charts d'un pays → classement_spotify. Certifications, chiffres de ventes, classements SNEP / hitparade.ch, actualité d'un artiste, paroles résumées → recherche web (et lecture de la page trouvée si besoin), avec la source.
+- Activité du studio (sessions par artiste, heures, occupation) → stats_sessions ; dépenses → stats_depenses ; présences → historique_presences.
+- Présente les chiffres lisiblement (ex. « 12,05 milliards de streams », « 9,1 M d'auditeurs mensuels ») et précise la date ou la source quand c'est utile. Ne cite jamais de paroles complètes.
 
 # Le site Studio HQ : ${URL}
 Donne toujours des liens complets et cliquables vers la bonne page.
@@ -45,13 +54,20 @@ Donne toujours des liens complets et cliquables vers la bonne page.
 - Lier son WhatsApp au bot : Profil → Bot WhatsApp → « Lier mon WhatsApp », puis envoyer « Bot Studio lier » suivi du code dans le groupe.
 
 # Ce que tu sais faire (si on te le demande)
-Sessions (créer, déplacer, annuler, chercher par artiste ou par date), présences (qui est là, planning, badger, historique), dépenses (ajouter, rembourser, supprimer, soldes, statistiques, récurrentes), liste de courses, infos du studio et lien d'inscription, guide du site, et questions générales avec recherche web.`
+Stats musicales (streams, auditeurs, YouTube, Deezer, sorties, classements par pays), stats du studio, sessions (créer, déplacer, annuler, chercher par artiste ou par date), présences (qui est là, planning, badger, historique), dépenses (ajouter, rembourser, supprimer, soldes, statistiques, récurrentes), liste de courses, infos du studio et lien d'inscription, guide du site, et questions générales avec recherche web.`
 
 const WEB_SEARCH: Anthropic.Beta.Messages.BetaWebSearchTool20260318 = {
   type: 'web_search_20260318',
   name: 'web_search',
   max_uses: Number(process.env.WEB_SEARCH_MAX || 5),
   user_location: { type: 'approximate', country: 'CH', timezone: 'Europe/Zurich' },
+}
+// Lecture d'une page trouvée par la recherche (charts, certifications, articles…), limitée pour le coût
+const WEB_FETCH: Anthropic.Beta.Messages.BetaWebFetchTool20260318 = {
+  type: 'web_fetch_20260318',
+  name: 'web_fetch',
+  max_uses: 3,
+  max_content_tokens: 6000,
 }
 let webSearch = process.env.WEB_SEARCH !== 'off'
 
@@ -117,12 +133,12 @@ export async function answer({ me, text, recent }: Incoming): Promise<string> {
         output_config: { effort: (process.env.CLAUDE_EFFORT as 'low' | 'medium' | 'high') || 'low' },
         cache_control: { type: 'ephemeral' },
         system: SYSTEM,
-        tools: webSearch ? [...TOOLS, WEB_SEARCH] : TOOLS,
+        tools: webSearch ? [...TOOLS, WEB_SEARCH, WEB_FETCH] : TOOLS,
         messages,
       })
     } catch (e) {
       // Recherche web désactivée pour l'organisation (réglage de la Claude Console) : on continue sans.
-      if (webSearch && e instanceof Anthropic.BadRequestError && /web.?search/i.test(e.message)) {
+      if (webSearch && e instanceof Anthropic.BadRequestError && /web.?(search|fetch)/i.test(e.message)) {
         console.warn('Recherche web indisponible pour ce compte Claude : le bot continue sans.')
         webSearch = false
         i--

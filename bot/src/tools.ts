@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { act, db, studio, type Member } from './db.js'
 import { config } from './config.js'
 import { addDays, chf, dayKey, fmt, zurichToIso } from './time.js'
+import { artistStats, spotifyChart } from './music.js'
 
 type Tool = Anthropic.Beta.Messages.BetaTool
 
@@ -164,6 +165,43 @@ export const TOOLS: Tool[] = [
       'Infos générales : nom du studio, adresse du site, membres et leurs rôles (admins), salles et matériel, ' +
       'lien d’inscription pour un nouveau membre (aucun code nécessaire).',
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'stats_artiste',
+    description:
+      'Statistiques musicales d’un artiste : auditeurs mensuels Spotify, streams Spotify (total, par jour, par titre), ' +
+      'vues YouTube et top clips, fans Deezer, top titres et dernières sorties. ' +
+      'Paramètre titre pour les streams d’un morceau précis. Si l’artiste est introuvable, cherche son lien Spotify sur le web et repasse-le dans artiste.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        artiste: { type: 'string', description: 'Nom de l’artiste, ou lien open.spotify.com/artist/…' },
+        titre: { type: 'string', description: 'Titre d’un morceau (optionnel)' },
+      },
+      required: ['artiste'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'classement_spotify',
+    description: 'Classement Spotify d’un pays (top titres du jour ou de la semaine, avec streams). Pays : suisse, france, belgique, canada, monde, usa, uk…',
+    input_schema: {
+      type: 'object',
+      properties: {
+        pays: { type: 'string' },
+        periode: { type: 'string', enum: ['jour', 'semaine'] },
+        nombre: { type: 'integer', minimum: 1, maximum: 50 },
+      },
+      required: ['pays'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'stats_sessions',
+    description:
+      'Statistiques des sessions du studio sur une période : nombre et heures de sessions, par artiste, par membre, ' +
+      'par type et par jour de la semaine, taux d’occupation, prochaines sessions.',
+    input_schema: { type: 'object', properties: { du: day, au: day }, required: ['du', 'au'], additionalProperties: false },
   },
   {
     name: 'liste_de_courses',
@@ -365,6 +403,49 @@ export async function runTool(name: string, input: Record<string, any>, me: Memb
       }
       const { data } = await db.from('shopping_items').select('id, label, added_by').is('done_at', null).order('created_at')
       return JSON.stringify((data || []).map((i) => ({ id: i.id, article: i.label, ajoute_par: nameOf(i.added_by) })))
+    }
+    case 'stats_artiste':
+      return JSON.stringify(await artistStats(String(input.artiste), input.titre ? String(input.titre) : undefined))
+    case 'classement_spotify':
+      return JSON.stringify(await spotifyChart(String(input.pays || 'suisse'), input.periode === 'semaine' ? 'weekly' : 'daily', input.nombre || 15))
+    case 'stats_sessions': {
+      const from = zurichToIso(`${input.du}T00:00`)
+      const to = zurichToIso(`${addDays(input.au, 1)}T00:00`)
+      const { data, error } = await db.from('bookings').select('user_id, starts_at, ends_at, artist, category').lt('starts_at', to).gt('ends_at', from)
+      if (error) throw error
+      const rows = (data || []) as any[]
+      const hours = (b: any) => (new Date(b.ends_at).getTime() - new Date(b.starts_at).getTime()) / 3600e3
+      const group = (key: (b: any) => string) =>
+        Object.entries(
+          rows.reduce<Record<string, { n: number; h: number }>>((acc, b) => {
+            const k = key(b)
+            acc[k] ||= { n: 0, h: 0 }
+            acc[k].n++
+            acc[k].h += hours(b)
+            return acc
+          }, {}),
+        )
+          .sort((a, b) => b[1].h - a[1].h)
+          .map(([k, v]) => `${k} : ${v.n} session(s), ${Math.round(v.h * 10) / 10} h`)
+      const totalH = rows.reduce((s, b) => s + hours(b), 0)
+      const nbDays = Math.max(1, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400e3))
+      const upcoming = rows
+        .filter((b) => new Date(b.starts_at) > new Date())
+        .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+        .slice(0, 5)
+        .map((b) => `${fmt(b.starts_at)} · ${b.artist || b.category} (${nameOf(b.user_id)})`)
+      return JSON.stringify({
+        periode: `${input.du} → ${input.au}`,
+        sessions: rows.length,
+        heures_reservees: Math.round(totalH * 10) / 10,
+        occupation_sur_12h_par_jour: `${Math.round((totalH / (nbDays * 12)) * 100)} %`,
+        par_artiste: group((b) => b.artist || '(sans artiste)'),
+        par_membre: group((b) => nameOf(b.user_id)),
+        par_type: group((b) => b.category),
+        par_jour_de_semaine: group((b) => fmt(b.starts_at, { weekday: 'long' })),
+        prochaines: upcoming,
+        lien: `${config.appUrl}/calendrier`,
+      })
     }
     case 'supprimer_depense': {
       await act(me.id, 'expense_delete', { expense_id: input.depense_id })

@@ -26,3 +26,7 @@ APP_URL=https://kazza2115.github.io/studio-hq
 # WEB_SEARCH_MAX=5
 # Mises à jour automatiques depuis GitHub (vérifiées toutes les 30 min) : décommente pour les désactiver
 # AUTO_UPDATE=off
+# Optionnel : API Spotify officielle (gratuite) pour retrouver aussi les petits artistes, avec abonnés et genres.
+# developer.spotify.com → Dashboard → Create app → copier Client ID et Client secret
+# SPOTIFY_CLIENT_ID=
+# SPOTIFY_CLIENT_SECRET=
