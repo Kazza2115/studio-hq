@@ -18,24 +18,39 @@ Tout ce qu’il fait apparaît en direct dans l’appli, avec les mêmes règles
 ## ⚠️ À savoir
 
 WhatsApp n’autorise pas officiellement les bots dans les groupes. Ce bot se connecte comme un « appareil lié » (comme WhatsApp Web) avec la bibliothèque open source Baileys.
-Ça fonctionne bien, mais WhatsApp peut bloquer le **numéro du bot**. Utilise donc un **numéro dédié** (une carte SIM prépayée), jamais ton numéro perso.
+Ça fonctionne bien, mais WhatsApp peut bloquer le **numéro du bot**. Utilise donc un **numéro dédié** (une 2e SIM, avec WhatsApp Business sur ton téléphone), jamais ton numéro perso.
 
-## Mise en route
+## Mise en route (iPhone + ordinateur)
 
-1. **Numéro du bot** : une SIM prépayée dans un vieux téléphone, avec WhatsApp installé (WhatsApp Business convient aussi). Ajoute ce numéro au groupe du studio, nomme-le « Studio ».
-2. **Base de données** : `supabase/schema.sql` à jour (il contient les fonctions du bot).
-3. **Configuration** :
+### 1. Le compte WhatsApp du bot, sur ton iPhone
+1. Installe **WhatsApp Business** depuis l’App Store (appli séparée de ton WhatsApp perso).
+2. Mets la 2e SIM dans l’iPhone (ou active-la en eSIM), ouvre WhatsApp Business et inscris-toi avec **ce 2e numéro**.
+   Nom du profil : « Studio ». Si ton iPhone n’a qu’un emplacement SIM, remets ta SIM perso après le code de vérification :
+   WhatsApp Business continue de marcher par Internet (garde juste la SIM prépayée active, en cas de nouvelle vérification).
+3. Depuis ton WhatsApp perso, ajoute ce numéro au groupe du studio.
+
+### 2. Le bot, sur l’ordinateur
+1. Installe **Node.js** (version LTS) : https://nodejs.org
+2. Télécharge le code : https://github.com/Kazza2115/studio-hq → *Code* → *Download ZIP*, puis décompresse-le.
+3. Dans le dossier `bot`, copie `.env.example` en `.env` et complète les 2 clés :
+   - `SUPABASE_SERVICE_ROLE_KEY` : Supabase → projet Studio HQ → *Project Settings → API Keys* → clé secrète ;
+   - `ANTHROPIC_API_KEY` : Claude Console → *Obtenir une clé API*.
+4. Ouvre un terminal dans le dossier `bot` (Windows : clic droit → *Ouvrir dans le terminal* ; Mac : Terminal, puis `cd ` et glisse le dossier) :
    ```bash
-   cd bot
-   cp .env.example .env   # remplir : URL Supabase, clé service_role, clé API Claude
    npm install
-   npm run build
    npm start
    ```
-   Un QR code s’affiche : sur le téléphone du bot, *WhatsApp → Appareils connectés → Connecter un appareil*, puis scanne-le.
-   (Sans écran pratique : mets `WA_PAIRING_NUMBER=41791234567` dans `.env`, un code à 8 caractères s’affiche à la place.)
-4. **Chaque membre** : dans l’appli, *Profil → Bot WhatsApp → Lier mon WhatsApp*, puis envoie « Studio lier 123456 » dans le groupe.
-5. Optionnel : envoie « Studio groupe » dans le groupe, et mets l’identifiant obtenu dans `WA_ALLOWED_GROUPS` pour que le bot n’écoute que ce groupe.
+5. Un QR code s’affiche. Sur l’iPhone : **WhatsApp Business → Réglages → Appareils connectés → Connecter un appareil**, et scanne-le.
+   Si le QR code s’affiche mal, ajoute `WA_PAIRING_NUMBER=41791234567` (le numéro du bot) dans `.env` et relance :
+   un code s’affiche, à saisir via *Connecter un appareil → Lier avec le numéro de téléphone*.
+6. ✅ « Connecté à WhatsApp » : le bot répond tant que l’ordinateur est allumé (désactive la mise en veille pendant les tests).
+
+### 3. Chaque membre lie son compte
+Dans l’appli : *Profil → Bot WhatsApp → Lier mon WhatsApp*, puis envoie « Studio lier 123456 » dans le groupe.
+Ensuite : « Studio, session demain 16h avec Degzzy » 🎉
+
+Optionnel : envoie « Studio groupe » dans le groupe et mets l’identifiant obtenu dans `WA_ALLOWED_GROUPS` (fichier `.env`),
+pour que le bot n’écoute que ce groupe.
 
 ## Où le faire tourner
 
