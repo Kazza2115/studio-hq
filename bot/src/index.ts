@@ -8,12 +8,34 @@ import makeWASocket, {
   type WASocket,
 } from 'baileys'
 import qrcode from 'qrcode-terminal'
+import { rmSync } from 'node:fs'
 import pino from 'pino'
 import { config } from './config.js'
 import { linkWhatsapp, memberForJids } from './db.js'
 import { answer } from './brain.js'
+import { UPDATE_EXIT_CODE, canSelfUpdate, localVersion, newVersionAvailable } from './update.js'
 
 // Bibliothèque WhatsApp très bavarde : on n'affiche que ses erreurs (LOG_LEVEL=warn pour plus de détails)
+let busy = 0 // demandes en cours de traitement (on ne redémarre pas au milieu)
+
+async function restartForUpdate(reason: string) {
+  console.log(`🔄 ${reason} : redémarrage pour mise à jour…`)
+  while (busy > 0) await new Promise((r) => setTimeout(r, 1000))
+  process.exit(UPDATE_EXIT_CODE)
+}
+
+// Vérifie toutes les 30 minutes s'il existe une nouvelle version sur GitHub
+if (canSelfUpdate) {
+  setInterval(async () => {
+    try {
+      const v = await newVersionAvailable()
+      if (v) await restartForUpdate(`Nouvelle version ${v.slice(0, 7)}`)
+    } catch (e) {
+      console.warn(`Vérification des mises à jour impossible : ${e instanceof Error ? e.message : e}`)
+    }
+  }, 30 * 60_000)
+}
+
 const logger = pino({ level: process.env.LOG_LEVEL || 'error' })
 
 /** Derniers messages de chaque discussion (pour donner du contexte à Claude) */
@@ -66,12 +88,18 @@ async function start() {
     if (u.connection === 'open') {
       console.log(`✅ Connecté à WhatsApp en tant que ${sock.user?.name || sock.user?.id}`)
       console.log(`   Dans les groupes, je réponds aux messages contenant « ${config.trigger} ». Laisse cette fenêtre ouverte.`)
+      console.log(
+        canSelfUpdate
+          ? `   Version ${localVersion().slice(0, 7) || 'inconnue'} · mises à jour automatiques activées.`
+          : '   Mises à jour automatiques désactivées (lance le bot avec « npm start »).',
+      )
     }
     if (u.connection === 'close') {
       const code = (u.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode
       if (code === DisconnectReason.loggedOut) {
-        console.error(`Session WhatsApp déconnectée. Supprime le dossier « ${config.authDir} » et relance pour rescanner le QR code.`)
-        process.exit(1)
+        console.error('Session WhatsApp déconnectée depuis le téléphone : un nouveau QR code va s’afficher.')
+        rmSync(config.authDir, { recursive: true, force: true })
+        process.exit(1) // le lanceur redémarre le bot, qui affiche un nouveau QR code
       }
       console.warn(`Connexion fermée (${code ?? 'inconnu'}), reconnexion dans 3 s…`)
       setTimeout(start, 3000)
@@ -126,6 +154,21 @@ async function handle(sock: WASocket, msg: WAMessage) {
 
   if (/^groupe$/i.test(request)) return void reply(`Identifiant de ce groupe : ${chat}`)
 
+  // « Bot Studio mets-toi à jour » : vérifie et installe la dernière version (admins)
+  if (/^(mets?[- ]toi [aà] jour|mise [aà] jour|update)\b/i.test(request)) {
+    const who = await memberForJids(senderIds)
+    if (!who || who.role !== 'admin') return void reply('Seul un admin du studio peut lancer une mise à jour.')
+    if (!canSelfUpdate) return void reply('Je ne peux pas me mettre à jour seul : relance-moi avec « npm start » sur l’ordinateur.')
+    try {
+      const v = await newVersionAvailable()
+      if (!v) return void reply(`Je suis déjà à jour (version ${localVersion().slice(0, 7)}) 👍`)
+      await reply(`Nouvelle version trouvée (${v.slice(0, 7)}), je me mets à jour… je reviens dans une minute.`)
+      return void restartForUpdate('Demande de mise à jour')
+    } catch (e) {
+      return void reply(`Impossible de vérifier les mises à jour : ${e instanceof Error ? e.message : e}`)
+    }
+  }
+
   const link = request.match(/^lier\s+(\d{6})$/i)
   if (link) {
     try {
@@ -144,11 +187,13 @@ async function handle(sock: WASocket, msg: WAMessage) {
   }
 
   await sock.sendPresenceUpdate('composing', chat)
+  busy++
   try {
     const out = await answer({ me: member, text: request || text, recent: recent(chat).slice(0, -1) })
     await reply(out)
     remember(chat, `${config.botName} (toi) : ${out.slice(0, 300)}`)
   } finally {
+    busy--
     await sock.sendPresenceUpdate('paused', chat)
   }
 }

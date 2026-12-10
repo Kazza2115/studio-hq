@@ -16,11 +16,9 @@ export default function ProfilePage() {
   const [name, setName] = useState(me!.display_name)
   const [color, setColor] = useState(me!.color)
   const [avatar, setAvatar] = useState(me!.avatar && /^(img|gen):/.test(me!.avatar) ? me!.avatar : '')
-  const [invite, setInvite] = useState<string | null>(null)
   const [pwd, setPwd] = useState('')
 
   useEffect(() => {
-    supabase.rpc('get_invite_code').then(({ data }) => setInvite((data as string) || null))
   }, [])
 
   async function save(e: FormEvent) {
@@ -39,7 +37,7 @@ export default function ProfilePage() {
     toast('Mot de passe modifié')
   }
 
-  const inviteLink = invite ? appUrl(`/?invite=${invite}`) : ''
+  const inviteLink = appUrl('/?inscription')
 
   return (
     <div className="page">
@@ -80,12 +78,9 @@ export default function ProfilePage() {
             <MoodPicker />
           </section>
           <WhatsappLink />
-          {invite && (
-            <section className="card">
+          <section className="card">
               <h2>Inviter un collègue</h2>
-              <p>
-                Code d’invitation : <code className="code-big">{invite}</code>
-              </p>
+              <p className="muted small">Envoie-lui ce lien : il arrive directement sur la création de compte.</p>
               <button
                 className="btn"
                 onClick={() => {
@@ -97,7 +92,6 @@ export default function ProfilePage() {
                 <Share2 size={16} /> Partager le lien d’invitation
               </button>
             </section>
-          )}
           <section className="card">
             <h2>Compte</h2>
             <form className="row" onSubmit={changePwd}>

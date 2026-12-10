@@ -24,3 +24,5 @@ APP_URL=https://kazza2115.github.io/studio-hq
 # CLAUDE_MODEL=claude-haiku-5-5
 # Recherche web : nombre maximum de recherches par question (WEB_SEARCH=off pour la désactiver)
 # WEB_SEARCH_MAX=5
+# Mises à jour automatiques depuis GitHub (vérifiées toutes les 30 min) : décommente pour les désactiver
+# AUTO_UPDATE=off

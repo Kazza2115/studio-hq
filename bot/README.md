@@ -52,6 +52,16 @@ Ensuite : « Bot Studio, session demain 16h avec Degzzy » 🎉
 Optionnel : envoie « Bot Studio groupe » dans le groupe et mets l’identifiant obtenu dans `WA_ALLOWED_GROUPS` (fichier `config.txt`),
 pour que le bot n’écoute que ce groupe.
 
+## Mises à jour automatiques
+
+`npm start` lance le bot via un petit lanceur (`launcher.mjs`) qui :
+- vérifie **toutes les 30 minutes** s’il y a une nouvelle version sur GitHub, la télécharge, la recompile et redémarre le bot ;
+- ne touche **jamais** à `config.txt` ni au dossier `auth` (la connexion WhatsApp) ;
+- relance le bot tout seul s’il plante.
+
+Un admin peut aussi écrire **« Bot Studio mets-toi à jour »** dans le groupe pour forcer la vérification.
+Pour désactiver : `AUTO_UPDATE=off` dans `config.txt`.
+
 ## Où le faire tourner
 
 Le bot doit tourner en continu (connexion WhatsApp permanente) :

@@ -11,7 +11,10 @@ if (configFile) {
 
 function need(name: string): string {
   const v = process.env[name]
-  if (!v) throw new Error(`Clé manquante : ${name}. Complète-la dans config.txt (modèle : config.example.txt).`)
+  if (!v) {
+    console.error(`\n❌ Clé manquante : ${name}.\n   Complète-la dans config.txt (modèle : config.example.txt), puis relance « npm start ».\n`)
+    process.exit(3) // le lanceur s'arrête au lieu de relancer en boucle
+  }
   return v
 }
 

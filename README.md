@@ -16,9 +16,9 @@ Stack : React + Vite + TypeScript · Supabase (auth, Postgres, Realtime, Storage
 | Accueil | Qui est au studio en temps réel, qui est attendu, statut du jour, solde, sessions du jour, courses. |
 | Présences | Grille semaine : chacun indique journée / matin / après-midi / soirée ; ✓ quand la présence a été badgée. |
 | Dépenses | Parts égales, pondérées ou montants exacts (au centime, calcul côté serveur), remboursements, soldes, remboursements suggérés (nombre minimal de virements), justificatifs (photo/PDF), stats mensuelles, export CSV, dépenses récurrentes (loyer, internet…), liste de courses → dépense, récap à partager. |
-| Profil | Nom, couleur, **avatar** (initiales, photo importée ou illustration générée), statut du jour, invitation. |
+| Profil | Nom, couleur, **avatar** (initiales, photo importée ou illustration générée), statut du jour, lien d’inscription à partager, liaison WhatsApp. |
 | Écran d’accueil | `/ecran` en plein écran sur une tablette : horloge, présents, QR code, sessions du jour, message de bienvenue à chaque arrivée. |
-| Admin | Rôles (membre / admin / écran), salles & matériel réservables, QR code imprimable et régénérable, code d’invitation, nom du studio, devise. |
+| Admin | Rôles (membre / admin / écran), activation des comptes, salles & matériel réservables, QR code imprimable et régénérable, nom du studio, devise. |
 
 ## Bot WhatsApp
 
@@ -38,8 +38,8 @@ Le dossier [`bot/`](bot/README.md) contient l’assistant du groupe WhatsApp : �
    npm install
    npm run dev
    ```
-5. **Premier compte** = admin (pas besoin de code). Les suivants s’inscrivent avec le **code d’invitation**
-   (Profil → Inviter un collègue).
+5. **Premier compte** = admin. Les suivants s’inscrivent librement (Profil → Inviter un collègue pour partager le lien) ;
+   un admin peut désactiver un compte dans Administration → Membres.
 
 ## Déploiement
 
@@ -62,7 +62,7 @@ build `npm run build`, dossier `dist`, variables `VITE_SUPABASE_URL` / `VITE_SUP
 
 ## Écran d’entrée
 
-1. Admin → Membres : créer un compte « Écran » (s’inscrire avec le code d’invitation, puis lui donner le rôle **Écran**).
+1. Créer un compte pour la tablette (inscription normale), puis Admin → Membres : lui donner le rôle **Écran**.
 2. Sur la tablette : se connecter avec ce compte → l’appli affiche directement `/ecran`, avec le QR code.
 3. Ou imprimer le QR code (Admin → QR code de l’entrée → Imprimer) et le coller au mur.
 

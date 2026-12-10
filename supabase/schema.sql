@@ -51,20 +51,14 @@ language sql stable security definer set search_path = public as $$
   select role from profiles where id = auth.uid();
 $$;
 
--- Inscription : le 1er compte devient admin, les suivants doivent donner le code d'invitation
+-- Inscription libre : le 1er compte devient admin, les suivants sont membres
+-- (un admin peut désactiver un compte dans Administration → Membres)
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   v_first boolean;
-  v_code  text;
 begin
   select not exists (select 1 from profiles) into v_first;
-  if not v_first then
-    select invite_code into v_code from studio_secrets where id = 1;
-    if upper(trim(coalesce(new.raw_user_meta_data ->> 'invite_code', ''))) <> upper(v_code) then
-      raise exception 'Code d''invitation invalide';
-    end if;
-  end if;
   insert into profiles (id, display_name, avatar, color, role)
   values (
     new.id,

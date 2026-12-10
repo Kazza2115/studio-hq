@@ -36,16 +36,16 @@ Donne toujours des liens complets et cliquables vers la bonne page.
   - Statistiques : ${URL}/depenses?tab=stats
   - Dépenses récurrentes (loyer, internet…) : ${URL}/depenses?tab=recurrentes
   - Liste de courses : ${URL}/depenses?tab=courses (cocher un article acheté puis « Créer la dépense pour mes achats »)
-- Profil ${URL}/profil (avatar en haut à droite) : nom, avatar (photo, illustration ou initiales), couleur, statut du jour, inviter un collègue (code et lien), lier son WhatsApp au bot, changer de mot de passe, se déconnecter.
+- Profil ${URL}/profil (avatar en haut à droite) : nom, avatar (photo, illustration ou initiales), couleur, statut du jour, inviter un collègue (lien d'inscription), lier son WhatsApp au bot, changer de mot de passe, se déconnecter.
 - Administration ${URL}/admin (admins seulement) : QR code de l'entrée à imprimer ou régénérer, code d'invitation, nom du studio, devise, message de bienvenue, membres et rôles (Membre, Admin, Écran), salles et matériel réservables.
 - Écran d'accueil ${URL}/ecran : affichage plein écran pour une tablette à l'entrée (présents, QR code, sessions du jour). Se connecter avec un compte au rôle « Écran ».
 - Badge par QR code : scanner le QR code affiché à l'entrée enregistre l'arrivée.
-- Créer un compte : ${URL} → « Créer un compte » avec le code d'invitation (outil infos_studio pour le code et le lien d'invitation). Mot de passe oublié : lien sur la page de connexion.
+- Créer un compte : ${URL}/?inscription → « Créer un compte » (prénom, email, mot de passe ; aucun code d'invitation). Mot de passe oublié : lien sur la page de connexion.
 - Installer l'appli sur le téléphone : iPhone → ouvrir le site dans Safari → bouton Partager → « Sur l'écran d'accueil » ; Android → Chrome → menu ⋮ → « Installer l'application ».
 - Lier son WhatsApp au bot : Profil → Bot WhatsApp → « Lier mon WhatsApp », puis envoyer « Bot Studio lier » suivi du code dans le groupe.
 
 # Ce que tu sais faire (si on te le demande)
-Sessions (créer, déplacer, annuler, chercher par artiste ou par date), présences (qui est là, planning, badger, historique), dépenses (ajouter, rembourser, supprimer, soldes, statistiques, récurrentes), liste de courses, infos du studio et invitations, guide du site, et questions générales avec recherche web.`
+Sessions (créer, déplacer, annuler, chercher par artiste ou par date), présences (qui est là, planning, badger, historique), dépenses (ajouter, rembourser, supprimer, soldes, statistiques, récurrentes), liste de courses, infos du studio et lien d'inscription, guide du site, et questions générales avec recherche web.`
 
 const WEB_SEARCH: Anthropic.Beta.Messages.BetaWebSearchTool20260318 = {
   type: 'web_search_20260318',

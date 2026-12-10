@@ -5,12 +5,10 @@ import { appUrl } from '../lib/url'
 
 export default function Login() {
   const params = new URLSearchParams(location.search)
-  const inviteFromUrl = params.get('invite') || ''
-  const [mode, setMode] = useState<'login' | 'signup' | 'reset'>(inviteFromUrl ? 'signup' : 'login')
+  const [mode, setMode] = useState<'login' | 'signup' | 'reset'>(params.has('invite') || params.has('inscription') ? 'signup' : 'login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
-  const [invite, setInvite] = useState(inviteFromUrl)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -27,7 +25,7 @@ export default function Login() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { display_name: name, color, invite_code: invite }, emailRedirectTo: appUrl('/') },
+          options: { data: { display_name: name, color }, emailRedirectTo: appUrl('/') },
         })
         if (error) throw error
         if (!data.session) setMsg({ ok: true, text: 'Compte créé. Clique sur le lien reçu par email pour l’activer.' })
@@ -66,11 +64,6 @@ export default function Login() {
             <label>
               Prénom (ou nom affiché)
               <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Alex Martin" maxLength={32} />
-            </label>
-            <label>
-              Code d’invitation
-              <input value={invite} onChange={(e) => setInvite(e.target.value.toUpperCase())} placeholder="ABC123" maxLength={12} />
-              <small className="muted">Demande-le à un membre. Inutile pour le tout premier compte.</small>
             </label>
           </>
         )}

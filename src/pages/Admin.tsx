@@ -11,7 +11,6 @@ export default function Admin() {
   const { isAdmin, profiles, me, settings, reload } = useStudio()
   const toast = useToast()
   const [token, setToken] = useState<string | null>(null)
-  const [invite, setInvite] = useState<string | null>(null)
   const [s, setS] = useState(settings)
   const [resources, reloadRes] = useLoader(async () => {
     const { data } = await supabase.from('resources').select('*').order('id')
@@ -22,23 +21,18 @@ export default function Admin() {
   useEffect(() => {
     if (!isAdmin) return
     supabase.rpc('get_qr_token').then(({ data }) => setToken(data as string))
-    supabase.rpc('get_invite_code').then(({ data }) => setInvite(data as string))
   }, [isAdmin])
 
   if (!isAdmin) return <Navigate to="/" replace />
 
-  async function rotate(which: 'qr' | 'invite') {
-    const msg =
-      which === 'qr'
-        ? 'Régénérer le QR code ? L’ancien (imprimé) ne marchera plus.'
-        : 'Régénérer le code d’invitation ? L’ancien ne marchera plus pour s’inscrire.'
-    if (!confirm(msg)) return
-    const { data, error } = await supabase.rpc('rotate_secret', { p_which: which })
+  async function rotateQr() {
+    if (!confirm('Régénérer le QR code ? L’ancien (imprimé) ne marchera plus.')) return
+    const { data, error } = await supabase.rpc('rotate_secret', { p_which: 'qr' })
     if (error) return toast(errMsg(error), 'err')
-    if (which === 'qr') setToken(data as string)
-    else setInvite(data as string)
-    toast('Code régénéré')
+    setToken(data as string)
+    toast('QR code régénéré')
   }
+
 
   async function updateMember(p: Profile, patch: Partial<Profile>) {
     if (p.id === me!.id && patch.role && patch.role !== 'admin' && !confirm('Tu vas perdre tes droits admin. Continuer ?')) return
@@ -99,22 +93,13 @@ export default function Admin() {
             <button className="btn primary" onClick={() => window.print()}>
               <Printer size={16} /> Imprimer
             </button>
-            <button className="btn ghost" onClick={() => rotate('qr')}>
+            <button className="btn ghost" onClick={rotateQr}>
               <RefreshCw size={16} /> Régénérer
             </button>
           </div>
         </section>
 
         <div className="stack no-print">
-          <section className="card">
-            <h2>Code d’invitation</h2>
-            <p>
-              <code className="code-big">{invite}</code>
-            </p>
-            <button className="btn ghost" onClick={() => rotate('invite')}>
-              <RefreshCw size={16} /> Régénérer
-            </button>
-          </section>
           <form className="card form" onSubmit={saveSettings}>
             <h2>Réglages</h2>
             <label>

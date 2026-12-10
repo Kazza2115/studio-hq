@@ -162,7 +162,7 @@ export const TOOLS: Tool[] = [
     name: 'infos_studio',
     description:
       'Infos générales : nom du studio, adresse du site, membres et leurs rôles (admins), salles et matériel, ' +
-      'code d’invitation et lien pour inviter un nouveau membre.',
+      'lien d’inscription pour un nouveau membre (aucun code nécessaire).',
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -431,9 +431,8 @@ export async function runTool(name: string, input: Record<string, any>, me: Memb
       )
     }
     case 'infos_studio': {
-      const [s, sec, profs] = await Promise.all([
+      const [s, profs] = await Promise.all([
         db.from('studio_settings').select('studio_name, currency, welcome_msg').eq('id', 1).maybeSingle(),
-        db.from('studio_secrets').select('invite_code').eq('id', 1).maybeSingle(),
         db.from('profiles').select('display_name, role, active').order('display_name'),
       ])
       return JSON.stringify({
@@ -442,8 +441,7 @@ export async function runTool(name: string, input: Record<string, any>, me: Memb
         site: config.appUrl,
         membres: (profs.data || []).filter((p: any) => p.active && p.role !== 'kiosk').map((p: any) => `${p.display_name}${p.role === 'admin' ? ' (admin)' : ''}`),
         salles_et_materiel: resources.map((r) => `${r.name} (${r.kind})`),
-        code_invitation: sec.data?.invite_code,
-        lien_invitation: sec.data?.invite_code ? `${config.appUrl}/?invite=${sec.data.invite_code}` : null,
+        lien_inscription: `${config.appUrl}/?inscription`,
       })
     }
     default:
