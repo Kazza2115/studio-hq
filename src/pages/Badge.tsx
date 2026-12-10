@@ -44,18 +44,10 @@ export default function BadgePage() {
         {ok && (
           <>
             <CheckCircle2 size={56} className="pos pop" />
-            <h1>{res.status === 'upgraded' ? 'Présence certifiée' : `Bienvenue ${me?.display_name}`}</h1>
+            <h1>{res.status === 'upgraded' ? 'Présence confirmée' : `Bienvenue ${me?.display_name}`}</h1>
             <p className="muted">
-              {res.status === 'upgraded' ? 'Ton badge depuis l’appli est confirmé par le QR code.' : `Arrivée enregistrée à ${fmtTime(new Date().toISOString())}. ${settings.welcome_msg}`}
+              {res.status === 'upgraded' ? 'Ton arrivée était déjà enregistrée depuis l’appli, le QR code la confirme.' : `Arrivée enregistrée à ${fmtTime(new Date().toISOString())}. ${settings.welcome_msg}`}
             </p>
-            {res.points ? <div className="points-big">+{res.points} pts</div> : res.status === 'in' && <p className="muted small">Les points comptent au premier badge de la journée.</p>}
-            <div className="row wrap center-row">
-              {res.bonuses?.map((b) => (
-                <span key={b} className="pill accent">
-                  {b}
-                </span>
-              ))}
-            </div>
           </>
         )}
         {res?.status === 'already' && (

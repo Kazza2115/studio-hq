@@ -54,7 +54,10 @@ export interface Booking {
   starts_at: string
   ends_at: string
   title: string | null
+  artist: string | null
+  category: BookingCategory
 }
+export type BookingCategory = 'session' | 'reunion' | 'shooting' | 'autre'
 
 export type SplitMode = 'equal' | 'shares' | 'amounts'
 export interface Share {

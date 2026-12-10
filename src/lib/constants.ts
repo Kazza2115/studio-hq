@@ -50,3 +50,17 @@ export const STATUSES: { emoji: string; text: string }[] = [
   { emoji: '🍽️', text: 'En pause déjeuner' },
   { emoji: '🤝', text: 'Besoin d’un coup de main' },
 ]
+
+export const BOOKING_CATEGORIES: { id: 'session' | 'reunion' | 'shooting' | 'autre'; label: string }[] = [
+  { id: 'session', label: 'Session' },
+  { id: 'reunion', label: 'Réunion' },
+  { id: 'shooting', label: 'Shooting' },
+  { id: 'autre', label: 'Autre' },
+]
+export const bookingCategoryLabel = (id: string) => BOOKING_CATEGORIES.find((c) => c.id === id)?.label || 'Session'
+
+/** « Session · Degzzy », « Réunion », « Mix album »… */
+export function bookingLabel(b: { category: string; artist: string | null; title: string | null }) {
+  const head = b.artist ? `${bookingCategoryLabel(b.category)} · ${b.artist}` : b.title || bookingCategoryLabel(b.category)
+  return b.artist && b.title ? `${head} — ${b.title}` : head
+}

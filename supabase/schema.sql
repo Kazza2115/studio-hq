@@ -310,6 +310,13 @@ create table if not exists public.bookings (
   created_at  timestamptz not null default now(),
   check (ends_at > starts_at)
 );
+-- Sessions : artiste / client et type de créneau
+alter table public.bookings add column if not exists artist text;
+alter table public.bookings add column if not exists category text not null default 'session';
+do $$ begin
+  alter table public.bookings add constraint bookings_category_check
+    check (category in ('session', 'reunion', 'shooting', 'autre'));
+exception when duplicate_object then null; end $$;
 do $$ begin
   alter table public.bookings add constraint bookings_no_overlap
     exclude using gist (resource_id with =, tstzrange(starts_at, ends_at) with &&);
@@ -630,11 +637,23 @@ begin
     when 'badge_out' then
       v_res := to_jsonb(public.badge_out());
     when 'booking_create' then
-      insert into bookings (resource_id, user_id, starts_at, ends_at, title)
+      insert into bookings (resource_id, user_id, starts_at, ends_at, title, artist, category)
       values ((p_args ->> 'resource_id')::bigint, p_user, (p_args ->> 'starts_at')::timestamptz,
-              (p_args ->> 'ends_at')::timestamptz, nullif(trim(coalesce(p_args ->> 'title', '')), ''))
+              (p_args ->> 'ends_at')::timestamptz, nullif(trim(coalesce(p_args ->> 'title', '')), ''),
+              nullif(trim(coalesce(p_args ->> 'artist', '')), ''), coalesce(nullif(p_args ->> 'category', ''), 'session'))
       returning id into v_id;
       v_res := jsonb_build_object('booking_id', v_id);
+    when 'booking_update' then
+      update bookings set
+        starts_at = coalesce((p_args ->> 'starts_at')::timestamptz, starts_at),
+        ends_at   = coalesce((p_args ->> 'ends_at')::timestamptz, ends_at),
+        artist    = case when p_args ? 'artist' then nullif(trim(coalesce(p_args ->> 'artist', '')), '') else artist end,
+        title     = case when p_args ? 'title' then nullif(trim(coalesce(p_args ->> 'title', '')), '') else title end,
+        category  = coalesce(nullif(p_args ->> 'category', ''), category)
+       where id = (p_args ->> 'booking_id')::bigint and (user_id = p_user or public.is_admin())
+      returning id into v_id;
+      if v_id is null then raise exception 'Session introuvable ou appartenant à quelqu''un d''autre'; end if;
+      v_res := jsonb_build_object('updated', v_id);
     when 'booking_cancel' then
       delete from bookings where id = (p_args ->> 'booking_id')::bigint and (user_id = p_user or public.is_admin())
       returning id into v_id;

@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useLoader, useRealtime, useStudio } from '../lib/studio'
 import { fetchBookingsBetween, fetchPlans, fetchTodayCheckins } from '../lib/data'
 import { addDays, dayKey, fmtDay, fmtDuration, fmtTime, greeting, minutesSince, money, zurichToIso } from '../lib/format'
-import { slotOf } from '../lib/constants'
+import { bookingLabel, slotOf } from '../lib/constants'
 import type { Resource, ShoppingItem } from '../lib/types'
 import BadgeCard from '../components/BadgeCard'
 import MoodPicker from '../components/MoodPicker'
@@ -57,12 +57,12 @@ export default function Home() {
           <div className={'stat-value ' + (balance > 0 ? 'pos' : balance < 0 ? 'neg' : '')}>{money(balance, settings.currency, true)}</div>
           <div className="muted small">{balance > 0 ? 'On te doit de l’argent' : balance < 0 ? 'Tu dois rembourser' : 'Tout est à jour'}</div>
         </Link>
-        <Link to="/reservations" className="card stat-card">
+        <Link to="/calendrier" className="card stat-card">
           <div className="stat-label">
-            <CalendarClock size={16} /> Réservations du jour
+            <CalendarClock size={16} /> Sessions du jour
           </div>
           {(data?.bookings || []).length === 0 ? (
-            <div className="muted">Aucune réservation</div>
+            <div className="muted">Aucune session prévue</div>
           ) : (
             <ul className="mini-list">
               {data!.bookings.slice(0, 4).map((b) => (
@@ -71,7 +71,7 @@ export default function Home() {
                   <b className="tnum">
                     {fmtTime(b.starts_at)}–{fmtTime(b.ends_at)}
                   </b>
-                  <span className="muted ellipsis">{resById[b.resource_id]?.name}</span>
+                  <span className="muted ellipsis">{bookingLabel(b)}</span>
                   <Avatar p={byId[b.user_id]} size={20} />
                 </li>
               ))}

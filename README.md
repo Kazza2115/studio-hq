@@ -2,8 +2,8 @@
 
 🔗 **https://kazza2115.github.io/studio-hq/**
 
-Appli interne du studio : **badgeuse**, **planning de présence**, **réservations** de salles/matériel,
-**dépenses partagées** (façon Tricount), **classement** et **écran d’accueil** pour l’entrée.
+Appli interne du studio : **calendrier des sessions** heure par heure, **badgeuse**, **planning de présence**,
+**dépenses partagées** (façon Tricount) et **écran d’accueil** pour l’entrée, plus un **bot WhatsApp**.
 
 Stack : React + Vite + TypeScript · Supabase (auth, Postgres, Realtime, Storage) · Cloudflare Pages.
 
@@ -11,19 +11,18 @@ Stack : React + Vite + TypeScript · Supabase (auth, Postgres, Realtime, Storage
 
 | Module | Détail |
 |---|---|
-| Badgeuse | Bouton « Badger mon arrivée / départ » dans l’appli (+5 pts) ou **QR code à l’entrée** (+10 pts, présence certifiée). Premier arrivé +5, avant 9h +3. Les sessions oubliées sont fermées automatiquement. |
-| Accueil | Qui est au studio en temps réel, qui est attendu, statut du jour, solde, résas du jour, courses. |
-| Planning | Grille semaine : chacun indique journée / matin / après-midi / soirée ; ✓ quand la présence a été badgée. |
-| Réservations | Frise horaire par salle / matériel, chevauchements impossibles (contrainte Postgres). |
+| Calendrier | Vue semaine ou jour, découpée heure par heure. Clic sur un créneau → session avec **artiste**, type (session, réunion, shooting…), durée, notes. Chevauchements impossibles (contrainte Postgres). Les présences prévues s’affichent en haut de chaque jour. |
+| Badgeuse | Bouton « Badger mon arrivée / départ » dans l’appli ou **QR code à l’entrée**. Les présences oubliées sont fermées automatiquement. |
+| Accueil | Qui est au studio en temps réel, qui est attendu, statut du jour, solde, sessions du jour, courses. |
+| Présences | Grille semaine : chacun indique journée / matin / après-midi / soirée ; ✓ quand la présence a été badgée. |
 | Dépenses | Parts égales, pondérées ou montants exacts (au centime, calcul côté serveur), remboursements, soldes, remboursements suggérés (nombre minimal de virements), justificatifs (photo/PDF), stats mensuelles, export CSV, dépenses récurrentes (loyer, internet…), liste de courses → dépense, récap à partager. |
-| Classement | Points du mois, top 3, distinctions (premier arrivé, plus d’heures, plus assidu, QR). |
 | Profil | Nom, couleur, **avatar** (initiales, photo importée ou illustration générée), statut du jour, invitation. |
-| Écran d’accueil | `/ecran` en plein écran sur une tablette : horloge, présents, QR code, résas, classement, message de bienvenue à chaque arrivée. |
-| Admin | Rôles (membre / admin / écran), salles & matériel, QR code imprimable et régénérable, code d’invitation, nom du studio, devise. |
+| Écran d’accueil | `/ecran` en plein écran sur une tablette : horloge, présents, QR code, sessions du jour, message de bienvenue à chaque arrivée. |
+| Admin | Rôles (membre / admin / écran), salles & matériel réservables, QR code imprimable et régénérable, code d’invitation, nom du studio, devise. |
 
 ## Bot WhatsApp
 
-Le dossier [`bot/`](bot/README.md) contient l’assistant du groupe WhatsApp : « Studio, réserve la cabine demain 14h-17h »,
+Le dossier [`bot/`](bot/README.md) contient l’assistant du groupe WhatsApp : « Studio, session demain 16h avec Degzzy »,
 « Studio, j’ai payé 24.50 de café pour tout le monde », « Studio, qui doit quoi ? »… Il agit dans l’appli au nom de la personne qui écrit.
 
 ## Installation

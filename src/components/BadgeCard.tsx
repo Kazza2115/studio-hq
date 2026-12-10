@@ -26,8 +26,7 @@ export default function BadgeCard({ open, onChange }: { open: Checkin | null; on
       } else {
         const r = await badgeIn()
         if (r.status === 'in') {
-          const bonus = r.bonuses?.length ? ` · ${r.bonuses.join(', ')}` : ''
-          toast(`Arrivée enregistrée${r.points ? ` · +${r.points} pts` : ''}${bonus}`)
+          toast('Arrivée enregistrée')
         } else toast('Tu es déjà badgé·e', 'info')
       }
       onChange()
@@ -58,23 +57,12 @@ export default function BadgeCard({ open, onChange }: { open: Checkin | null; on
                   <Smartphone size={14} /> Appli
                 </span>
               )}
-              {open.points > 0 && (
-                <>
-                  <span className="sep">·</span>
-                  <span className="pill accent">+{open.points} pts</span>
-                </>
-              )}
-              {open.bonuses.map((b) => (
-                <span key={b} className="pill">
-                  {b}
-                </span>
-              ))}
             </div>
           </>
         ) : (
           <>
             <div className="badge-status">Pas encore badgé·e aujourd’hui</div>
-            <div className="muted small">Scanne le QR code de l’entrée pour une présence certifiée (+10 pts au lieu de +5).</div>
+            <div className="muted small">Badge depuis l’appli, ou scanne le QR code à l’entrée du studio.</div>
           </>
         )}
       </div>

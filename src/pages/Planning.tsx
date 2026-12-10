@@ -60,7 +60,7 @@ export default function Planning() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Planning</h1>
+          <h1>Présences</h1>
           <p className="muted subtitle">Qui vient au studio cette semaine</p>
         </div>
         <div className="week-nav">

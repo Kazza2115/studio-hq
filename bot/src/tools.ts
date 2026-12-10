@@ -38,21 +38,44 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'voir_reservations',
-    description: 'Réservations de salles / matériel entre deux dates incluses (avec leurs identifiants).',
+    description: 'Sessions et réservations du calendrier entre deux dates incluses (avec leurs identifiants).',
     input_schema: { type: 'object', properties: { du: day, au: day }, required: ['du', 'au'], additionalProperties: false },
   },
   {
     name: 'reserver',
-    description: 'Réserve une salle ou du matériel au nom de l’auteur du message. Échoue si le créneau est déjà pris.',
+    description:
+      'Ajoute une session (ou réunion, shooting…) au calendrier du studio, au nom de l’auteur du message. ' +
+      'Ex. « session demain 16h avec Degzzy » → type session, artiste Degzzy. Échoue si le créneau est déjà pris.',
     input_schema: {
       type: 'object',
       properties: {
-        ressource_id: { type: 'integer', description: 'Identifiant de la ressource (voir la liste du contexte)' },
         debut: localTime,
         fin: localTime,
-        titre: { type: 'string', description: 'Objet de la réservation (optionnel)' },
+        type: { type: 'string', enum: ['session', 'reunion', 'shooting', 'autre'], description: 'session par défaut' },
+        artiste: { type: 'string', description: 'Artiste ou client concerné (optionnel)' },
+        notes: { type: 'string', description: 'Précisions (optionnel), ex. « voix du single »' },
+        ressource_id: { type: 'integer', description: 'Salle ou matériel (par défaut : la salle du studio)' },
       },
-      required: ['ressource_id', 'debut', 'fin'],
+      required: ['debut', 'fin'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'modifier_session',
+    description:
+      'Déplace ou modifie une session existante (horaires, artiste, notes, type). Seulement celles de l’auteur, sauf s’il est admin. ' +
+      'Utilise voir_reservations pour trouver l’identifiant. Pour « décaler à 18h », garde la même durée.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        reservation_id: { type: 'integer' },
+        debut: localTime,
+        fin: localTime,
+        artiste: { type: 'string' },
+        notes: { type: 'string' },
+        type: { type: 'string', enum: ['session', 'reunion', 'shooting', 'autre'] },
+      },
+      required: ['reservation_id'],
       additionalProperties: false,
     },
   },
@@ -164,36 +187,60 @@ export async function runTool(name: string, input: Record<string, any>, me: Memb
       return 'OK'
     }
     case 'badger': {
-      const r = await act(me.id, input.sens === 'depart' ? 'badge_out' : 'badge_in')
-      return JSON.stringify(r)
+      const r = await act<{ status: string; minutes?: number; since?: string }>(me.id, input.sens === 'depart' ? 'badge_out' : 'badge_in')
+      return JSON.stringify({ statut: r.status, minutes_au_studio: r.minutes, depuis: r.since })
     }
     case 'voir_reservations': {
       const from = zurichToIso(`${input.du}T00:00`)
       const to = zurichToIso(`${addDays(input.au, 1)}T00:00`)
-      const { data, error } = await db.from('bookings').select('id, resource_id, user_id, starts_at, ends_at, title').lt('starts_at', to).gt('ends_at', from).order('starts_at')
+      const { data, error } = await db
+        .from('bookings')
+        .select('id, resource_id, user_id, starts_at, ends_at, title, artist, category')
+        .lt('starts_at', to)
+        .gt('ends_at', from)
+        .order('starts_at')
       if (error) throw error
       return JSON.stringify(
         (data || []).map((b) => ({
           id: b.id,
+          type: b.category,
+          artiste: b.artist,
           ressource: resName(b.resource_id),
           par: nameOf(b.user_id),
           debut: fmt(b.starts_at),
           fin: fmt(b.ends_at, { hour: '2-digit', minute: '2-digit' }),
-          titre: b.title,
+          notes: b.title,
         })),
       )
     }
     case 'reserver': {
-      if (!resources.some((r) => r.id === input.ressource_id)) throw new Error('Ressource inconnue')
+      const resourceId = input.ressource_id ?? (resources.find((r) => r.kind === 'salle') || resources[0])?.id
+      if (!resources.some((r) => r.id === resourceId)) throw new Error('Ressource inconnue')
       let end = input.fin as string
       if (end <= input.debut) end = `${addDays(String(input.debut).slice(0, 10), 1)}${end.slice(10)}` // ex. 22:00 → 01:00
       const r = await act<{ booking_id: number }>(me.id, 'booking_create', {
-        resource_id: input.ressource_id,
+        resource_id: resourceId,
         starts_at: zurichToIso(input.debut),
         ends_at: zurichToIso(end),
-        title: input.titre || null,
+        title: input.notes || null,
+        artist: input.artiste || null,
+        category: input.type || 'session',
       })
-      return JSON.stringify({ ok: true, reservation_id: r.booking_id, ressource: resName(input.ressource_id), debut: input.debut, fin: end })
+      return JSON.stringify({ ok: true, reservation_id: r.booking_id, ressource: resName(resourceId), debut: input.debut, fin: end })
+    }
+    case 'modifier_session': {
+      const args: Record<string, unknown> = { booking_id: input.reservation_id }
+      if (input.debut) args.starts_at = zurichToIso(input.debut)
+      if (input.fin) {
+        let end = input.fin as string
+        if (input.debut && end <= input.debut) end = `${addDays(String(input.debut).slice(0, 10), 1)}${end.slice(10)}`
+        args.ends_at = zurichToIso(end)
+      }
+      if (input.artiste !== undefined) args.artist = input.artiste
+      if (input.notes !== undefined) args.title = input.notes
+      if (input.type) args.category = input.type
+      await act(me.id, 'booking_update', args)
+      return 'Session modifiée'
     }
     case 'annuler_reservation': {
       await act(me.id, 'booking_cancel', { booking_id: input.reservation_id })

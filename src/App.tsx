@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { CalendarClock, CalendarDays, House, Trophy, Wallet } from 'lucide-react'
+import { CalendarClock, House, UserCheck, Wallet } from 'lucide-react'
 import { configured } from './lib/supabase'
 import { useStudio } from './lib/studio'
 import { Avatar } from './components/ui'
@@ -8,19 +8,17 @@ import Login from './pages/Login'
 import Home from './pages/Home'
 import BadgePage from './pages/Badge'
 import Planning from './pages/Planning'
-import Bookings from './pages/Bookings'
+import Calendar from './pages/Calendar'
 import Expenses from './pages/Expenses'
-import Leaderboard from './pages/Leaderboard'
 import ProfilePage from './pages/Profile'
 import Admin from './pages/Admin'
 import Screen from './pages/Screen'
 
 const NAV = [
   { to: '/', label: 'Accueil', icon: House },
-  { to: '/planning', label: 'Planning', icon: CalendarDays },
-  { to: '/reservations', label: 'Réservations', icon: CalendarClock },
+  { to: '/calendrier', label: 'Calendrier', icon: CalendarClock },
+  { to: '/planning', label: 'Présences', icon: UserCheck },
   { to: '/depenses', label: 'Dépenses', icon: Wallet },
-  { to: '/classement', label: 'Classement', icon: Trophy },
 ]
 
 const PENDING_KEY = 'studio-pending-path'
@@ -80,9 +78,9 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/badge" element={<BadgePage />} />
           <Route path="/planning" element={<Planning />} />
-          <Route path="/reservations" element={<Bookings />} />
+          <Route path="/calendrier" element={<Calendar />} />
+          <Route path="/reservations" element={<Navigate to="/calendrier" replace />} />
           <Route path="/depenses" element={<Expenses />} />
-          <Route path="/classement" element={<Leaderboard />} />
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -92,7 +90,7 @@ export default function App() {
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'}>
             <n.icon size={21} />
-            <span>{n.label === 'Réservations' ? 'Résas' : n.label}</span>
+            <span>{n.label}</span>
           </NavLink>
         ))}
       </nav>

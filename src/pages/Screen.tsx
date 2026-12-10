@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarClock, CheckCircle2, Maximize, Trophy } from 'lucide-react'
+import { CalendarClock, CheckCircle2, Maximize } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useLoader, useRealtime, useStudio } from '../lib/studio'
-import { addDays, dayKey, fmtDuration, fmtTime, minutesSince, monthKey, zurichToIso } from '../lib/format'
+import { addDays, dayKey, fmtDuration, fmtTime, minutesSince, zurichToIso } from '../lib/format'
 import { fetchBookingsBetween, fetchPlans, fetchTodayCheckins } from '../lib/data'
-import { slotOf } from '../lib/constants'
+import { bookingLabel, slotOf } from '../lib/constants'
 import type { Checkin, Resource } from '../lib/types'
-import { fetchLeaderboard } from './Leaderboard'
 import QR, { badgeUrl } from '../components/QR'
 import { Avatar } from '../components/ui'
 
@@ -48,14 +47,13 @@ export default function Screen() {
   }, [])
 
   const [data, reload] = useLoader(async () => {
-    const [checkins, plans, bookings, resources, lb] = await Promise.all([
+    const [checkins, plans, bookings, resources] = await Promise.all([
       fetchTodayCheckins(),
       fetchPlans(today, today),
       fetchBookingsBetween(zurichToIso(today, '00:00'), zurichToIso(addDays(today, 1), '00:00')),
       supabase.from('resources').select('*').then((r) => (r.data || []) as Resource[]),
-      fetchLeaderboard(monthKey(today)),
     ])
-    return { checkins, plans, bookings, resources, lb }
+    return { checkins, plans, bookings, resources }
   }, [today])
   useRealtime(['checkins', 'presence_plans', 'bookings', 'profiles'], reload)
 
@@ -140,7 +138,7 @@ export default function Screen() {
               <QR value={badgeUrl(token)} size={180} />
               <div>
                 <b>Scannez pour badger</b>
-                <div className="small muted">Présence certifiée · +10 pts</div>
+                <div className="small muted">avec ton téléphone</div>
               </div>
             </div>
           ) : (
@@ -149,10 +147,10 @@ export default function Screen() {
 
           <div className="screen-card">
             <h3>
-              <CalendarClock size={16} /> Réservations du jour
+              <CalendarClock size={16} /> Sessions du jour
             </h3>
             {upcoming.length === 0 ? (
-              <p className="dim">Aucune réservation à venir</p>
+              <p className="dim">Aucune session à venir</p>
             ) : (
               <ul>
                 {upcoming.slice(0, 5).map((b) => (
@@ -161,7 +159,7 @@ export default function Screen() {
                     <b className="tnum">
                       {fmtTime(b.starts_at)}–{fmtTime(b.ends_at)}
                     </b>
-                    <span className="dim ellipsis">{resById[b.resource_id]?.name}</span>
+                    <span className="dim ellipsis">{bookingLabel(b)}</span>
                     <Avatar p={byId[b.user_id]} size={20} />
                   </li>
                 ))}
@@ -169,23 +167,6 @@ export default function Screen() {
             )}
           </div>
 
-          <div className="screen-card">
-            <h3>
-              <Trophy size={16} /> Classement du mois
-            </h3>
-            <ol className="screen-top">
-              {(data?.lb || [])
-                .filter((r) => r.points > 0)
-                .slice(0, 3)
-                .map((r, i) => (
-                  <li key={r.user_id}>
-                    <span className="dim tnum">{i + 1}</span>
-                    <Avatar p={byId[r.user_id]} size={24} /> {byId[r.user_id]?.display_name}
-                    <b className="tnum">{r.points} pts</b>
-                  </li>
-                ))}
-            </ol>
-          </div>
         </aside>
       </div>
 
@@ -197,8 +178,6 @@ export default function Screen() {
             <div className="wb-title">Bienvenue, {byId[welcome.user_id]?.display_name}</div>
             <div className="wb-sub">
               {settings.welcome_msg}
-              {welcome.points > 0 && ` · +${welcome.points} pts`}
-              {welcome.bonuses.length > 0 && ` · ${welcome.bonuses.join(', ')}`}
             </div>
           </div>
         </div>

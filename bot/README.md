@@ -2,7 +2,8 @@
 
 Un membre écrit dans le groupe WhatsApp, le bot comprend la demande (grâce à Claude) et agit dans Studio HQ **au nom de cette personne** :
 
-> **Studio**, réserve la cabine demain de 14h à 17h pour le mix
+> **Studio**, session demain (vendredi) à 16h avec Degzzy
+> **Studio**, décale la session de Degzzy à 18h
 > **Studio**, j’ai payé 24.50 de café pour tout le monde
 > **Studio**, j’ai avancé 60 balles de pizzas pour Léa, Moussa et moi
 > **Studio**, qui doit quoi ?

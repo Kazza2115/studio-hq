@@ -53,7 +53,7 @@ export default function WhatsappLink() {
       </h2>
       <p className="muted small">
         Lié à ton compte, l’assistant du groupe WhatsApp peut réserver, noter une dépense ou te badger en ton nom. Écris par exemple
-        « Studio, réserve la cabine demain 14h-17h » ou « Studio, j’ai payé 24.50 de café pour tout le monde ».
+        « Studio, session demain 16h avec Degzzy » ou « Studio, j’ai payé 24.50 de café pour tout le monde ».
       </p>
       {linked ? (
         <div className="row wrap">
