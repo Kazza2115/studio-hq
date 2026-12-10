@@ -13,7 +13,8 @@ import { config } from './config.js'
 import { linkWhatsapp, memberForJids } from './db.js'
 import { answer } from './brain.js'
 
-const logger = pino({ level: process.env.LOG_LEVEL || 'warn' })
+// Bibliothèque WhatsApp très bavarde : on n'affiche que ses erreurs (LOG_LEVEL=warn pour plus de détails)
+const logger = pino({ level: process.env.LOG_LEVEL || 'error' })
 
 /** Derniers messages de chaque discussion (pour donner du contexte à Claude) */
 const history = new Map<string, { at: number; line: string }[]>()
@@ -40,7 +41,13 @@ function contextInfo(msg: WAMessage) {
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(config.authDir)
   const { version } = await fetchLatestBaileysVersion()
-  const sock: WASocket = makeWASocket({ version, auth: state, logger, markOnlineOnConnect: false })
+  const sock: WASocket = makeWASocket({
+    version,
+    auth: state,
+    logger,
+    markOnlineOnConnect: false,
+    shouldSyncHistoryMessage: () => false, // inutile de rapatrier l'historique des discussions
+  })
 
   sock.ev.on('creds.update', saveCreds)
 
@@ -56,7 +63,10 @@ async function start() {
         qrcode.generate(u.qr, { small: true })
       }
     }
-    if (u.connection === 'open') console.log(`✅ Connecté à WhatsApp en tant que ${sock.user?.name || sock.user?.id}`)
+    if (u.connection === 'open') {
+      console.log(`✅ Connecté à WhatsApp en tant que ${sock.user?.name || sock.user?.id}`)
+      console.log(`   J'écoute les messages qui commencent par « ${config.botName} ». Laisse cette fenêtre ouverte.`)
+    }
     if (u.connection === 'close') {
       const code = (u.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode
       if (code === DisconnectReason.loggedOut) {
@@ -106,7 +116,11 @@ async function handle(sock: WASocket, msg: WAMessage) {
 
   // Nettoie la mention (« @4179… » ou « Studio, ») en début de message
   const request = text.replace(/@\d+\s*/g, '').replace(nameRe, '').trim()
-  const reply = (t: string) => sock.sendMessage(chat, { text: t }, { quoted: msg })
+  console.log(`📩 ${pushName}${group ? ' (groupe)' : ' (privé)'} : ${text.slice(0, 120)}`)
+  const reply = async (t: string) => {
+    await sock.sendMessage(chat, { text: t }, { quoted: msg })
+    console.log(`📤 Réponse : ${t.replace(/\n/g, ' ').slice(0, 160)}`)
+  }
 
   if (/^groupe$/i.test(request)) return void reply(`Identifiant de ce groupe : ${chat}`)
 
