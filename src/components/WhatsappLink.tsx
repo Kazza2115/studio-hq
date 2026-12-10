@@ -53,7 +53,7 @@ export default function WhatsappLink() {
       </h2>
       <p className="muted small">
         Lié à ton compte, l’assistant du groupe WhatsApp peut réserver, noter une dépense ou te badger en ton nom. Écris par exemple
-        « Studio, session demain 16h avec Degzzy » ou « Studio, j’ai payé 24.50 de café pour tout le monde ».
+        « Bot Studio, session demain 16h avec Degzzy » ou « Bot Studio, j’ai payé 24.50 de café pour tout le monde ».
       </p>
       {linked ? (
         <div className="row wrap">
@@ -64,7 +64,7 @@ export default function WhatsappLink() {
         </div>
       ) : code ? (
         <div className="alert ok">
-          Envoie <b>Studio lier {code}</b> dans le groupe du studio (ou en privé au bot). Code valable 15 minutes.
+          Envoie <b>Bot Studio lier {code}</b> dans le groupe du studio (ou en privé au bot). Code valable 15 minutes.
         </div>
       ) : (
         <button className="btn" onClick={generate} disabled={linked === null}>

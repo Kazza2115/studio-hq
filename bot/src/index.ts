@@ -65,7 +65,7 @@ async function start() {
     }
     if (u.connection === 'open') {
       console.log(`✅ Connecté à WhatsApp en tant que ${sock.user?.name || sock.user?.id}`)
-      console.log(`   J'écoute les messages qui commencent par « ${config.botName} ». Laisse cette fenêtre ouverte.`)
+      console.log(`   Dans les groupes, je réponds aux messages contenant « ${config.trigger} ». Laisse cette fenêtre ouverte.`)
     }
     if (u.connection === 'close') {
       const code = (u.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode
@@ -110,12 +110,14 @@ async function handle(sock: WASocket, msg: WAMessage) {
   const ctx = contextInfo(msg)
   const mentioned = (ctx?.mentionedJid || []).some((j) => me.includes(jidNormalizedUser(j)))
   const repliedToBot = Boolean(ctx?.participant && me.includes(jidNormalizedUser(ctx.participant)))
-  const nameRe = new RegExp(`^[@!]?${config.botName}\\b[\\s,:!-]*`, 'i')
+  // « Bot Studio » n'importe où dans le message (mot entier), avec ponctuation éventuelle autour
+  const words = config.trigger.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')
+  const nameRe = new RegExp(`(^|[^\\p{L}\\p{N}])[@!]?${words}(?![\\p{L}\\p{N}])[\\s,:!.?-]*`, 'iu')
   const named = nameRe.test(text)
   if (group && !mentioned && !repliedToBot && !named) return
 
-  // Nettoie la mention (« @4179… » ou « Studio, ») en début de message
-  const request = text.replace(/@\d+\s*/g, '').replace(nameRe, '').trim()
+  // Retire la mention (« @4179… ») et la formule « Bot Studio » du texte de la demande
+  const request = text.replace(/@\d+\s*/g, '').replace(nameRe, ' ').replace(/\s+/g, ' ').trim()
   console.log(`📩 ${pushName}${group ? ' (groupe)' : ' (privé)'} : ${text.slice(0, 120)}`)
   const reply = async (t: string) => {
     await sock.sendMessage(chat, { text: t }, { quoted: msg })
@@ -137,7 +139,7 @@ async function handle(sock: WASocket, msg: WAMessage) {
   const member = await memberForJids(senderIds)
   if (!member) {
     return void reply(
-      `Je ne te connais pas encore ${pushName} 🙂\nDans l’appli${config.appUrl ? ` (${config.appUrl})` : ''} : *Profil → Lier WhatsApp*, puis envoie-moi « ${config.botName} lier 123456 » avec ton code.`,
+      `Je ne te connais pas encore ${pushName} 🙂\nDans l’appli${config.appUrl ? ` (${config.appUrl})` : ''} : *Profil → Lier WhatsApp*, puis envoie « ${config.trigger} lier » suivi de ton code à 6 chiffres.`,
     )
   }
 

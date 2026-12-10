@@ -25,7 +25,9 @@ export const config = {
   supabaseServiceKey: need('SUPABASE_SERVICE_ROLE_KEY'),
   allowedGroups: (process.env.WA_ALLOWED_GROUPS || '').split(',').map((s) => s.trim()).filter(Boolean),
   pairingNumber: (process.env.WA_PAIRING_NUMBER || '').replace(/\D/g, ''),
-  botName: process.env.BOT_NAME || 'Studio',
+  botName: 'Bot Studio',
+  // Formule qui appelle le bot dans un groupe (insensible aux majuscules). « Studio » seul ne suffit pas.
+  trigger: process.env.BOT_TRIGGER || 'Bot Studio',
   appUrl: (process.env.APP_URL || 'https://kazza2115.github.io/studio-hq').replace(/\/$/, ''),
   authDir: process.env.WA_AUTH_DIR || 'auth',
   model: process.env.CLAUDE_MODEL || 'claude-opus-5-5',

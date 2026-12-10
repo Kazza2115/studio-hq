@@ -8,14 +8,14 @@ SUPABASE_SERVICE_ROLE_KEY=
 ANTHROPIC_API_KEY=
 
 # Groupes WhatsApp autorisés (identifiants séparés par des virgules, ex. 1203630xxxxxxxx@g.us).
-# Vide = tous les groupes. Envoie « @Studio groupe » dans un groupe pour obtenir son identifiant.
+# Vide = tous les groupes. Envoie « Bot Studio groupe » dans un groupe pour obtenir son identifiant.
 WA_ALLOWED_GROUPS=
 
 # Optionnel : connexion par code d'appairage au lieu du QR code (numéro du bot, format international sans +)
 WA_PAIRING_NUMBER=
 
-# Nom auquel le bot réagit en début de message (en plus des @mentions et des réponses à ses messages)
-BOT_NAME=Studio
+# Formule qui appelle le bot dans un groupe (en plus des @mentions et des réponses à ses messages)
+BOT_TRIGGER=Bot Studio
 
 # Adresse de l'appli web (pour les liens dans les réponses)
 APP_URL=https://kazza2115.github.io/studio-hq

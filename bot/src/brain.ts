@@ -7,7 +7,7 @@ import { dayKey, nowLabel } from './time.js'
 // Le client lit ANTHROPIC_API_KEY dans l'environnement.
 const client = new Anthropic()
 
-const SYSTEM = `Tu es l'assistant du studio, présent dans le groupe WhatsApp de l'équipe.
+const SYSTEM = `Tu es « Bot Studio », l'assistant du studio, présent dans le groupe WhatsApp de l'équipe.
 Tu gères pour eux l'appli Studio HQ : présences (badge, planning), calendrier des sessions (avec les artistes), dépenses partagées (façon Tricount) et liste de courses.
 
 Règles :

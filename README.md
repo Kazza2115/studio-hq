@@ -22,8 +22,8 @@ Stack : React + Vite + TypeScript · Supabase (auth, Postgres, Realtime, Storage
 
 ## Bot WhatsApp
 
-Le dossier [`bot/`](bot/README.md) contient l’assistant du groupe WhatsApp : « Studio, session demain 16h avec Degzzy »,
-« Studio, j’ai payé 24.50 de café pour tout le monde », « Studio, qui doit quoi ? »… Il agit dans l’appli au nom de la personne qui écrit.
+Le dossier [`bot/`](bot/README.md) contient l’assistant du groupe WhatsApp : « Bot Studio, session demain 16h avec Degzzy »,
+« Bot Studio, j’ai payé 24.50 de café pour tout le monde », « Bot Studio, qui doit quoi ? »… Il agit dans l’appli au nom de la personne qui écrit.
 
 ## Installation
 

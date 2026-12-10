@@ -2,17 +2,17 @@
 
 Un membre écrit dans le groupe WhatsApp, le bot comprend la demande (grâce à Claude) et agit dans Studio HQ **au nom de cette personne** :
 
-> **Studio**, session demain (vendredi) à 16h avec Degzzy
-> **Studio**, décale la session de Degzzy à 18h
-> **Studio**, j’ai payé 24.50 de café pour tout le monde
-> **Studio**, j’ai avancé 60 balles de pizzas pour Léa, Moussa et moi
-> **Studio**, qui doit quoi ?
-> **Studio**, qui est au studio ?
-> **Studio**, je viens jeudi matin
-> **Studio**, rajoute des piles AA à la liste de courses
-> **Studio**, Moussa m’a remboursé 20 francs
+> **Bot Studio**, session demain (vendredi) à 16h avec Degzzy
+> **Bot Studio**, décale la session de Degzzy à 18h
+> **Bot Studio**, j’ai payé 24.50 de café pour tout le monde
+> **Bot Studio**, j’ai avancé 60 balles de pizzas pour Léa, Moussa et moi
+> **Bot Studio**, qui doit quoi ?
+> **Bot Studio**, qui est au studio ?
+> **Bot Studio**, je viens jeudi matin
+> **Bot Studio**, rajoute des piles AA à la liste de courses
+> **Bot Studio**, Moussa m’a remboursé 20 francs
 
-Il réagit quand on l’appelle par son nom en début de message (« Studio, … »), quand on le @mentionne, quand on répond à l’un de ses messages, et en message privé.
+Il réagit seulement quand un message contient « **Bot Studio** » (« Studio » seul ne suffit pas), quand on le @mentionne, quand on répond à l’un de ses messages, et en message privé.
 Tout ce qu’il fait apparaît en direct dans l’appli, avec les mêmes règles (pas de chevauchement de réservation, parts au centime près, etc.).
 
 ## ⚠️ À savoir
@@ -25,7 +25,7 @@ WhatsApp n’autorise pas officiellement les bots dans les groupes. Ce bot se co
 ### 1. Le compte WhatsApp du bot, sur ton iPhone
 1. Installe **WhatsApp Business** depuis l’App Store (appli séparée de ton WhatsApp perso).
 2. Mets la 2e SIM dans l’iPhone (ou active-la en eSIM), ouvre WhatsApp Business et inscris-toi avec **ce 2e numéro**.
-   Nom du profil : « Studio ». Si ton iPhone n’a qu’un emplacement SIM, remets ta SIM perso après le code de vérification :
+   Nom du profil : « Bot Studio ». Si ton iPhone n’a qu’un emplacement SIM, remets ta SIM perso après le code de vérification :
    WhatsApp Business continue de marcher par Internet (garde juste la SIM prépayée active, en cas de nouvelle vérification).
 3. Depuis ton WhatsApp perso, ajoute ce numéro au groupe du studio.
 
@@ -46,10 +46,10 @@ WhatsApp n’autorise pas officiellement les bots dans les groupes. Ce bot se co
 6. ✅ « Connecté à WhatsApp » : le bot répond tant que l’ordinateur est allumé (désactive la mise en veille pendant les tests).
 
 ### 3. Chaque membre lie son compte
-Dans l’appli : *Profil → Bot WhatsApp → Lier mon WhatsApp*, puis envoie « Studio lier 123456 » dans le groupe.
-Ensuite : « Studio, session demain 16h avec Degzzy » 🎉
+Dans l’appli : *Profil → Bot WhatsApp → Lier mon WhatsApp*, puis envoie « Bot Studio lier » suivi du code affiché, dans le groupe.
+Ensuite : « Bot Studio, session demain 16h avec Degzzy » 🎉
 
-Optionnel : envoie « Studio groupe » dans le groupe et mets l’identifiant obtenu dans `WA_ALLOWED_GROUPS` (fichier `config.txt`),
+Optionnel : envoie « Bot Studio groupe » dans le groupe et mets l’identifiant obtenu dans `WA_ALLOWED_GROUPS` (fichier `config.txt`),
 pour que le bot n’écoute que ce groupe.
 
 ## Où le faire tourner
