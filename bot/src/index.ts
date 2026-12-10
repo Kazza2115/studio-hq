@@ -14,6 +14,7 @@ import { config } from './config.js'
 import { linkWhatsapp, memberForJids } from './db.js'
 import { answer } from './brain.js'
 import { UPDATE_EXIT_CODE, canSelfUpdate, localVersion, newVersionAvailable } from './update.js'
+import { getAnnounceGroup, setAnnounceGroup, startNotifier } from './notifier.js'
 
 // Bibliothèque WhatsApp très bavarde : on n'affiche que ses erreurs (LOG_LEVEL=warn pour plus de détails)
 let busy = 0 // demandes en cours de traitement (on ne redémarre pas au milieu)
@@ -60,6 +61,8 @@ function contextInfo(msg: WAMessage) {
   return m?.extendedTextMessage?.contextInfo || m?.imageMessage?.contextInfo || m?.videoMessage?.contextInfo || undefined
 }
 
+let notifier: ReturnType<typeof setInterval> | null = null
+
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(config.authDir)
   const { version } = await fetchLatestBaileysVersion()
@@ -86,6 +89,8 @@ async function start() {
       }
     }
     if (u.connection === 'open') {
+      if (notifier) clearInterval(notifier)
+      notifier = startNotifier((jid, text) => sock.sendMessage(jid, { text }))
       console.log(`✅ Connecté à WhatsApp en tant que ${sock.user?.name || sock.user?.id}`)
       console.log(`   Dans les groupes, je réponds aux messages contenant « ${config.trigger} ». Laisse cette fenêtre ouverte.`)
       console.log(
@@ -95,6 +100,8 @@ async function start() {
       )
     }
     if (u.connection === 'close') {
+      if (notifier) clearInterval(notifier)
+      notifier = null
       const code = (u.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode
       if (code === DisconnectReason.loggedOut) {
         console.error('Session WhatsApp déconnectée depuis le téléphone : un nouveau QR code va s’afficher.')
@@ -169,6 +176,20 @@ async function handle(sock: WASocket, msg: WAMessage) {
     }
   }
 
+  // Annonces des nouveautés du site dans ce groupe (admins)
+  if (group && /^(annonces? ici|active[rz]? les annonces)\b/i.test(request)) {
+    const who = await memberForJids(senderIds)
+    if (!who || who.role !== 'admin') return void reply('Seul un admin du studio peut choisir le groupe des annonces.')
+    await setAnnounceGroup(chat)
+    return void reply('📣 C’est noté : j’annoncerai ici les nouvelles sessions et dépenses ajoutées sur le site.')
+  }
+  if (/^(stop|arr[eê]te|d[ée]sactive[rz]?) (les )?annonces\b/i.test(request)) {
+    const who = await memberForJids(senderIds)
+    if (!who || who.role !== 'admin') return void reply('Seul un admin du studio peut désactiver les annonces.')
+    await setAnnounceGroup(null)
+    return void reply('🔕 Annonces désactivées. « Bot Studio annonces ici » pour les réactiver.')
+  }
+
   const link = request.match(/^lier\s+(\d{6})$/i)
   if (link) {
     try {
@@ -184,6 +205,14 @@ async function handle(sock: WASocket, msg: WAMessage) {
     return void reply(
       `Je ne te connais pas encore ${pushName} 🙂\nDans l’appli${config.appUrl ? ` (${config.appUrl})` : ''} : *Profil → Lier WhatsApp*, puis envoie « ${config.trigger} lier » suivi de ton code à 6 chiffres.`,
     )
+  }
+
+  // Premier échange dans un groupe : il devient le groupe des annonces (si aucun n'est encore choisi)
+  if (group && !(await getAnnounceGroup())) {
+    await setAnnounceGroup(chat)
+    await sock.sendMessage(chat, {
+      text: `📣 J’annoncerai désormais dans ce groupe les sessions et dépenses ajoutées sur le site. (« ${config.trigger} stop annonces » pour arrêter)`,
+    })
   }
 
   await sock.sendPresenceUpdate('composing', chat)

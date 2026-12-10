@@ -624,6 +624,7 @@ begin
   end if;
   perform set_config('request.jwt.claim.sub', p_user::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+  perform set_config('studio.via', 'whatsapp', true); -- déjà confirmé dans la discussion : pas d'annonce en double
 
   case p_action
     when 'badge_in' then
@@ -692,6 +693,74 @@ do $$ begin
     grant execute on function public.bot_exec(uuid, text, jsonb) to service_role;
   end if;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Annonces WhatsApp : chaque événement (session, dépense…) fait depuis le site est mis
+-- dans une file d'attente que le bot publie dans le groupe du studio.
+-- ---------------------------------------------------------------------------
+alter table public.studio_settings add column if not exists whatsapp_group text;  -- groupe où le bot publie
+
+create table if not exists public.bot_outbox (
+  id         bigint generated always as identity primary key,
+  kind       text not null,
+  payload    jsonb not null,
+  actor      uuid,
+  created_at timestamptz not null default now(),
+  sent_at    timestamptz
+);
+create index if not exists bot_outbox_pending on public.bot_outbox (id) where sent_at is null;
+alter table public.bot_outbox enable row level security; -- aucune policy : lu uniquement par le bot (service_role)
+
+create or replace function public.queue_bot_event() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_kind    text;
+  v_payload jsonb;
+begin
+  if coalesce(current_setting('studio.via', true), '') = 'whatsapp' then return null; end if;
+
+  if tg_table_name = 'bookings' then
+    if tg_op = 'INSERT' then
+      v_kind := 'booking_created'; v_payload := to_jsonb(new);
+    elsif tg_op = 'UPDATE' then
+      if new.starts_at = old.starts_at and new.ends_at = old.ends_at
+         and new.artist is not distinct from old.artist and new.category = old.category then
+        return null;
+      end if;
+      v_kind := 'booking_updated'; v_payload := jsonb_build_object('new', to_jsonb(new), 'old', to_jsonb(old));
+    else
+      v_kind := 'booking_deleted'; v_payload := to_jsonb(old);
+    end if;
+  elsif tg_table_name = 'expenses' then
+    if tg_op = 'INSERT' then
+      v_kind := case when new.kind = 'transfer' then 'transfer_created'
+                     when new.recurring_id is not null then 'recurring_created'
+                     else 'expense_created' end;
+      v_payload := to_jsonb(new);
+    elsif tg_op = 'UPDATE' then
+      if new.amount_cents = old.amount_cents and new.title = old.title and new.paid_by = old.paid_by then
+        return null;
+      end if;
+      v_kind := 'expense_updated'; v_payload := jsonb_build_object('new', to_jsonb(new), 'old', to_jsonb(old));
+    else
+      v_kind := case when old.kind = 'transfer' then 'transfer_deleted' else 'expense_deleted' end;
+      v_payload := to_jsonb(old);
+    end if;
+  else
+    return null;
+  end if;
+
+  insert into bot_outbox (kind, payload, actor) values (v_kind, v_payload, auth.uid());
+  return null;
+end $$;
+
+drop trigger if exists bookings_bot_event on public.bookings;
+create trigger bookings_bot_event after insert or update or delete on public.bookings
+  for each row execute function public.queue_bot_event();
+drop trigger if exists expenses_bot_event on public.expenses;
+create trigger expenses_bot_event after insert or update or delete on public.expenses
+  for each row execute function public.queue_bot_event();
+revoke execute on function public.queue_bot_event() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Droits d'exécution : fonctions de l'appli réservées aux membres connectés,

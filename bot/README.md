@@ -62,6 +62,14 @@ pour que le bot n’écoute que ce groupe.
 Un admin peut aussi écrire **« Bot Studio mets-toi à jour »** dans le groupe pour forcer la vérification.
 Pour désactiver : `AUTO_UPDATE=off` dans `config.txt`.
 
+## Annonces dans le groupe
+
+Quand une session ou une dépense est ajoutée, déplacée ou supprimée **sur le site**, le bot l’annonce dans le groupe
+(avec le lien direct). Ce qui est fait via WhatsApp n’est pas réannoncé. Ces messages ne coûtent aucun crédit Claude.
+
+Le groupe des annonces est choisi automatiquement au premier échange avec le bot dans un groupe.
+Commandes (admins) : « Bot Studio annonces ici » · « Bot Studio stop annonces ».
+
 ## Où le faire tourner
 
 Le bot doit tourner en continu (connexion WhatsApp permanente) :

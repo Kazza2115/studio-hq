@@ -102,7 +102,8 @@ export async function answer({ me, text, recent }: Incoming): Promise<string> {
   const spent = { dollars: 0, tokensIn: 0, tokensOut: 0, searches: 0, calls: 0 }
   const logCost = () =>
     console.log(
-      `💰 ${(spent.dollars * 100).toFixed(2)} centime(s) de $ · ${spent.calls} appel(s) · ${spent.tokensIn} jetons lus, ${spent.tokensOut} écrits` +
+      `💰 Coût : ${spent.dollars.toFixed(4)} $ (≈ ${Math.max(1, Math.round(1 / Math.max(spent.dollars, 1e-6)))} demandes comme celle-ci pour 1 $)` +
+        ` · ${spent.calls} appel(s), ${spent.tokensIn} jetons lus, ${spent.tokensOut} écrits` +
         (spent.searches ? ` · ${spent.searches} recherche(s) web` : ''),
     )
 
