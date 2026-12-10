@@ -49,7 +49,7 @@ Le dossier [`bot/`](bot/README.md) contient l’assistant du groupe WhatsApp : �
 `.github/workflows/pages.yml` publie l’appli sur `https://<compte>.github.io/studio-hq/` à chaque push sur `main`.
 
 1. *Settings → Pages → Source* : **GitHub Actions**.
-2. *Settings → Secrets and variables → Actions* : `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`.
+2. La connexion Supabase (URL + clé publique) est dans `.env.production`.
 3. Supabase → *Authentication → URL Configuration* : ajouter `https://<compte>.github.io/studio-hq/` aux URLs de redirection.
 
 GitHub Pages sur un repo **privé** demande un compte GitHub Pro ; sur un repo public c’est gratuit

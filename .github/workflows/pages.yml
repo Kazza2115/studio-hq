@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 # Publie l'appli sur https://<compte>.github.io/<repo>/ à chaque push sur main.
 # Prérequis : Settings → Pages → Source = « GitHub Actions »
-#             Settings → Secrets and variables → Actions : VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+# Connexion Supabase : fichier .env.production (URL + clé publique)
 on:
   push:
     branches: [main]
@@ -30,8 +30,6 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       # Navigation directe vers /planning, /badge… : GitHub Pages sert 404.html → on y met l'appli
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3

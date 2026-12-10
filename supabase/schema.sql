@@ -3,7 +3,8 @@
 --  Supabase → SQL Editor → coller ce fichier → Run
 -- ============================================================================
 
-create extension if not exists btree_gist;
+create schema if not exists extensions;
+create extension if not exists btree_gist with schema extensions;
 
 -- ---------------------------------------------------------------------------
 -- Réglages du studio
@@ -673,6 +674,21 @@ do $$ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
+-- Droits d'exécution : fonctions de l'appli réservées aux membres connectés,
+-- fonctions internes (triggers, maintenance) inaccessibles depuis l'API.
+-- ---------------------------------------------------------------------------
+revoke execute on function public.badge_in(text), public.badge_out(), public.create_whatsapp_link_code(),
+  public.generate_recurring(), public.get_invite_code(), public.get_qr_token(), public.is_admin(),
+  public.leaderboard(date), public.my_role(), public.rotate_secret(text), public.save_expense(jsonb)
+  from public, anon;
+grant execute on function public.badge_in(text), public.badge_out(), public.create_whatsapp_link_code(),
+  public.generate_recurring(), public.get_invite_code(), public.get_qr_token(), public.is_admin(),
+  public.leaderboard(date), public.my_role(), public.rotate_secret(text), public.save_expense(jsonb)
+  to authenticated;
+revoke execute on function public.handle_new_user(), public.protect_profile_role(), public.close_stale_checkins()
+  from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Temps réel
 -- ---------------------------------------------------------------------------
 do $$
@@ -688,7 +704,5 @@ end $$;
 
 -- Exemples de ressources (à adapter dans l'onglet Admin)
 insert into public.resources (name, kind, color)
-select * from (values ('Studio principal', 'salle', '#4f46e5'),
-                      ('Cabine', 'salle', '#0f9d75'),
-                      ('Caméra', 'matos', '#d97706')) v(name, kind, color)
+select * from (values ('Studio', 'salle', '#4f46e5')) v(name, kind, color)
 where not exists (select 1 from public.resources);
