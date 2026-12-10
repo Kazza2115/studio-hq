@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Clock, Plus, Trash2, User } from 'lucide-react'
 import { supabase, errMsg } from '../lib/supabase'
 import { useLoader, useRealtime, useStudio } from '../lib/studio'
@@ -83,8 +84,12 @@ export default function Calendar() {
   const { me, byId, isAdmin } = useStudio()
   const isMobile = useIsMobile()
   const today = dayKey()
-  const [view, setView] = useState<'jour' | 'semaine'>(isMobile ? 'jour' : 'semaine')
-  const [day, setDay] = useState(today)
+  // Liens directs : /calendrier?jour=2026-12-11&vue=jour (utilisés par le bot WhatsApp)
+  const [params] = useSearchParams()
+  const linkedDay = /^\d{4}-\d{2}-\d{2}$/.test(params.get('jour') || '') ? params.get('jour')! : null
+  const linkedView = params.get('vue') === 'semaine' || params.get('vue') === 'jour' ? (params.get('vue') as 'jour' | 'semaine') : null
+  const [view, setView] = useState<'jour' | 'semaine'>(linkedView || (isMobile || linkedDay ? 'jour' : 'semaine'))
+  const [day, setDay] = useState(linkedDay || today)
   const [form, setForm] = useState<{ booking?: Booking; day: string; start: string; end: string } | null>(null)
   const [detail, setDetail] = useState<Booking | null>(null)
   const [now, setNow] = useState(new Date())

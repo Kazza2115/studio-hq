@@ -661,6 +661,13 @@ begin
       v_res := jsonb_build_object('cancelled', v_id);
     when 'expense_save' then
       v_res := jsonb_build_object('expense_id', public.save_expense(p_args));
+    when 'expense_delete' then
+      delete from expenses
+       where id = (p_args ->> 'expense_id')::uuid
+         and (created_by = p_user or paid_by = p_user or public.is_admin())
+      returning 1 into v_id;
+      if v_id is null then raise exception 'Dépense introuvable, ou tu n''es ni son auteur ni celui qui a payé'; end if;
+      v_res := jsonb_build_object('deleted', true);
     when 'plan_set' then
       if coalesce(p_args ->> 'slot', '') = '' then
         delete from presence_plans where user_id = p_user and day = (p_args ->> 'day')::date;

@@ -101,7 +101,7 @@ async function handle(sock: WASocket, msg: WAMessage) {
     .filter((x): x is string => Boolean(x))
     .map((j) => jidNormalizedUser(j))
   const pushName = msg.pushName || 'Quelqu’un'
-  if (group) remember(chat, `${pushName} : ${text.slice(0, 300)}`)
+  remember(chat, `${pushName} : ${text.slice(0, 300)}`)
 
   if (group && config.allowedGroups.length && !config.allowedGroups.includes(chat)) return
 
@@ -145,9 +145,9 @@ async function handle(sock: WASocket, msg: WAMessage) {
 
   await sock.sendPresenceUpdate('composing', chat)
   try {
-    const out = await answer({ me: member, text: request || text, recent: group ? recent(chat).slice(0, -1) : [] })
+    const out = await answer({ me: member, text: request || text, recent: recent(chat).slice(0, -1) })
     await reply(out)
-    if (group) remember(chat, `${config.botName} (assistant) : ${out.slice(0, 300)}`)
+    remember(chat, `${config.botName} (toi) : ${out.slice(0, 300)}`)
   } finally {
     await sock.sendPresenceUpdate('paused', chat)
   }

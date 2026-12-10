@@ -1,5 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { act, db, studio, type Member } from './db.js'
+import { config } from './config.js'
 import { addDays, chf, dayKey, fmt, zurichToIso } from './time.js'
 
 type Tool = Anthropic.Beta.Messages.BetaTool
@@ -38,8 +39,15 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'voir_reservations',
-    description: 'Sessions et réservations du calendrier entre deux dates incluses (avec leurs identifiants).',
-    input_schema: { type: 'object', properties: { du: day, au: day }, required: ['du', 'au'], additionalProperties: false },
+    description:
+      'Sessions et réservations du calendrier entre deux dates incluses (avec leurs identifiants). ' +
+      'Filtre optionnel par artiste, ex. « prochaine session avec Degzzy » → du = aujourd’hui, au = dans 3 mois, artiste = Degzzy.',
+    input_schema: {
+      type: 'object',
+      properties: { du: day, au: day, artiste: { type: 'string', description: 'Nom (ou partie du nom) de l’artiste' } },
+      required: ['du', 'au'],
+      additionalProperties: false,
+    },
   },
   {
     name: 'reserver',
@@ -129,6 +137,35 @@ export const TOOLS: Tool[] = [
     input_schema: { type: 'object', properties: { nombre: { type: 'integer', minimum: 1, maximum: 30 } }, additionalProperties: false },
   },
   {
+    name: 'supprimer_depense',
+    description:
+      'Supprime une dépense ou un remboursement enregistré par erreur (seulement si l’auteur l’a ajouté ou payé, ou s’il est admin). ' +
+      'Trouve l’identifiant avec dernieres_depenses et confirme de quelle dépense il s’agit si c’est ambigu.',
+    input_schema: { type: 'object', properties: { depense_id: { type: 'string' } }, required: ['depense_id'], additionalProperties: false },
+  },
+  {
+    name: 'stats_depenses',
+    description: 'Statistiques des dépenses d’un mois : total, par catégorie, qui a payé combien, part de chacun.',
+    input_schema: { type: 'object', properties: { mois: { type: 'string', description: 'AAAA-MM' } }, required: ['mois'], additionalProperties: false },
+  },
+  {
+    name: 'depenses_recurrentes',
+    description: 'Liste des dépenses récurrentes (loyer, internet, abonnements…) avec montant, payeur et prochaine échéance.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'historique_presences',
+    description: 'Présences réellement badgées entre deux dates : jours et heures passés au studio par personne.',
+    input_schema: { type: 'object', properties: { du: day, au: day }, required: ['du', 'au'], additionalProperties: false },
+  },
+  {
+    name: 'infos_studio',
+    description:
+      'Infos générales : nom du studio, adresse du site, membres et leurs rôles (admins), salles et matériel, ' +
+      'code d’invitation et lien pour inviter un nouveau membre.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
     name: 'liste_de_courses',
     description: 'Consulte la liste de courses, y ajoute un article, ou marque un article comme acheté.',
     input_schema: {
@@ -193,12 +230,9 @@ export async function runTool(name: string, input: Record<string, any>, me: Memb
     case 'voir_reservations': {
       const from = zurichToIso(`${input.du}T00:00`)
       const to = zurichToIso(`${addDays(input.au, 1)}T00:00`)
-      const { data, error } = await db
-        .from('bookings')
-        .select('id, resource_id, user_id, starts_at, ends_at, title, artist, category')
-        .lt('starts_at', to)
-        .gt('ends_at', from)
-        .order('starts_at')
+      let q = db.from('bookings').select('id, resource_id, user_id, starts_at, ends_at, title, artist, category').lt('starts_at', to).gt('ends_at', from)
+      if (input.artiste) q = q.ilike('artist', `%${String(input.artiste).replace(/[%_]/g, '')}%`)
+      const { data, error } = await q.order('starts_at').limit(60)
       if (error) throw error
       return JSON.stringify(
         (data || []).map((b) => ({
@@ -210,6 +244,7 @@ export async function runTool(name: string, input: Record<string, any>, me: Memb
           debut: fmt(b.starts_at),
           fin: fmt(b.ends_at, { hour: '2-digit', minute: '2-digit' }),
           notes: b.title,
+          lien: `${config.appUrl}/calendrier?jour=${dayKey(new Date(b.starts_at))}`,
         })),
       )
     }
@@ -301,17 +336,20 @@ export async function runTool(name: string, input: Record<string, any>, me: Memb
     case 'dernieres_depenses': {
       const { data, error } = await db
         .from('expenses')
-        .select('title, amount_cents, paid_by, spent_on, kind, expense_shares(user_id)')
+        .select('id, title, amount_cents, paid_by, spent_on, kind, category, created_by, expense_shares(user_id, amount_cents)')
         .order('created_at', { ascending: false })
         .limit(input.nombre || 8)
       if (error) throw error
       return JSON.stringify(
         (data || []).map((e: any) => ({
+          id: e.id,
           date: e.spent_on,
+          categorie: e.category,
           titre: e.kind === 'transfer' ? `Remboursement ${nameOf(e.paid_by)} → ${nameOf(e.expense_shares[0]?.user_id)}` : e.title,
           montant: chf(e.amount_cents),
           paye_par: nameOf(e.paid_by),
-          nb_personnes: e.expense_shares.length,
+          parts: e.expense_shares.map((s: any) => `${nameOf(s.user_id)} ${chf(s.amount_cents)}`),
+          ajoutee_par: nameOf(e.created_by),
         })),
       )
     }
@@ -327,6 +365,86 @@ export async function runTool(name: string, input: Record<string, any>, me: Memb
       }
       const { data } = await db.from('shopping_items').select('id, label, added_by').is('done_at', null).order('created_at')
       return JSON.stringify((data || []).map((i) => ({ id: i.id, article: i.label, ajoute_par: nameOf(i.added_by) })))
+    }
+    case 'supprimer_depense': {
+      await act(me.id, 'expense_delete', { expense_id: input.depense_id })
+      return 'Dépense supprimée, les soldes sont recalculés'
+    }
+    case 'stats_depenses': {
+      const month = String(input.mois).slice(0, 7)
+      const from = `${month}-01`
+      const to = addDays(`${month}-28`, 7).slice(0, 7) + '-01'
+      const { data, error } = await db
+        .from('expenses')
+        .select('title, amount_cents, paid_by, category, kind, expense_shares(user_id, amount_cents)')
+        .eq('kind', 'expense')
+        .gte('spent_on', from)
+        .lt('spent_on', to)
+      if (error) throw error
+      const rows = (data || []) as any[]
+      const sum = (f: (e: any) => string, v: (e: any) => number) =>
+        Object.entries(rows.reduce<Record<string, number>>((acc, e) => ((acc[f(e)] = (acc[f(e)] || 0) + v(e)), acc), {}))
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, c]) => `${k} : ${chf(c)}`)
+      const shares: Record<string, number> = {}
+      rows.forEach((e) => e.expense_shares.forEach((s: any) => (shares[nameOf(s.user_id)] = (shares[nameOf(s.user_id)] || 0) + s.amount_cents)))
+      const top = [...rows].sort((a, b) => b.amount_cents - a.amount_cents)[0]
+      return JSON.stringify({
+        mois: month,
+        nombre: rows.length,
+        total: chf(rows.reduce((s, e) => s + e.amount_cents, 0)),
+        par_categorie: sum((e) => e.category, (e) => e.amount_cents),
+        paye_par: sum((e) => nameOf(e.paid_by), (e) => e.amount_cents),
+        part_de_chacun: Object.entries(shares).map(([k, c]) => `${k} : ${chf(c)}`),
+        plus_grosse: top ? `${top.title} (${chf(top.amount_cents)})` : null,
+        lien: `${config.appUrl}/depenses?tab=stats`,
+      })
+    }
+    case 'depenses_recurrentes': {
+      const { data, error } = await db.from('recurring_expenses').select('title, amount_cents, paid_by, day_of_month, next_date, active, participants')
+      if (error) throw error
+      return JSON.stringify(
+        (data || []).map((r: any) => ({
+          titre: r.title,
+          montant: chf(r.amount_cents),
+          paye_par: nameOf(r.paid_by),
+          jour_du_mois: r.day_of_month,
+          prochaine: r.next_date,
+          active: r.active,
+          nb_personnes: Array.isArray(r.participants) ? r.participants.length : 0,
+        })),
+      )
+    }
+    case 'historique_presences': {
+      const { data, error } = await db.from('checkins').select('user_id, day, checked_in_at, checked_out_at').gte('day', input.du).lte('day', input.au)
+      if (error) throw error
+      const per: Record<string, { jours: Set<string>; minutes: number }> = {}
+      for (const c of data || []) {
+        const k = nameOf(c.user_id)
+        per[k] ||= { jours: new Set(), minutes: 0 }
+        per[k].jours.add(c.day)
+        const end = c.checked_out_at ? new Date(c.checked_out_at).getTime() : Math.min(Date.now(), new Date(c.checked_in_at).getTime() + 8 * 3600e3)
+        per[k].minutes += Math.max(0, (end - new Date(c.checked_in_at).getTime()) / 60000)
+      }
+      return JSON.stringify(
+        Object.entries(per).map(([nom, v]) => ({ nom, jours: v.jours.size, heures: Math.round((v.minutes / 60) * 10) / 10 })),
+      )
+    }
+    case 'infos_studio': {
+      const [s, sec, profs] = await Promise.all([
+        db.from('studio_settings').select('studio_name, currency, welcome_msg').eq('id', 1).maybeSingle(),
+        db.from('studio_secrets').select('invite_code').eq('id', 1).maybeSingle(),
+        db.from('profiles').select('display_name, role, active').order('display_name'),
+      ])
+      return JSON.stringify({
+        studio: s.data?.studio_name,
+        devise: s.data?.currency,
+        site: config.appUrl,
+        membres: (profs.data || []).filter((p: any) => p.active && p.role !== 'kiosk').map((p: any) => `${p.display_name}${p.role === 'admin' ? ' (admin)' : ''}`),
+        salles_et_materiel: resources.map((r) => `${r.name} (${r.kind})`),
+        code_invitation: sec.data?.invite_code,
+        lien_invitation: sec.data?.invite_code ? `${config.appUrl}/?invite=${sec.data.invite_code}` : null,
+      })
     }
     default:
       throw new Error(`Outil inconnu : ${name}`)
