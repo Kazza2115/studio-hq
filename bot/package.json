@@ -5,8 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "tsc -p . && node dist/index.js",
-    "build": "tsc -p .",
-    "dev": "tsx src/index.ts"
+    "build": "tsc -p ."
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -18,7 +17,6 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/qrcode-terminal": "^0.12.2",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "engines": {

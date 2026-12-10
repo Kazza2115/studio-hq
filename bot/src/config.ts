@@ -15,13 +15,18 @@ function need(name: string): string {
   return v
 }
 
+// Les deux clés secrètes sont vérifiées dès le démarrage
+need('SUPABASE_SERVICE_ROLE_KEY')
+need('ANTHROPIC_API_KEY')
+if (configFile) console.log(`Configuration lue dans ${configFile}`)
+
 export const config = {
-  supabaseUrl: need('SUPABASE_URL'),
+  supabaseUrl: process.env.SUPABASE_URL || 'https://ukypspiahqsfdiufandu.supabase.co',
   supabaseServiceKey: need('SUPABASE_SERVICE_ROLE_KEY'),
   allowedGroups: (process.env.WA_ALLOWED_GROUPS || '').split(',').map((s) => s.trim()).filter(Boolean),
   pairingNumber: (process.env.WA_PAIRING_NUMBER || '').replace(/\D/g, ''),
   botName: process.env.BOT_NAME || 'Studio',
-  appUrl: (process.env.APP_URL || '').replace(/\/$/, ''),
+  appUrl: (process.env.APP_URL || 'https://kazza2115.github.io/studio-hq').replace(/\/$/, ''),
   authDir: process.env.WA_AUTH_DIR || 'auth',
   model: process.env.CLAUDE_MODEL || 'claude-opus-5-5',
 }
