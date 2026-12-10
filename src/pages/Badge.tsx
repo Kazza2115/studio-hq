@@ -5,6 +5,7 @@ import { badgeIn, type BadgeResult } from '../lib/data'
 import { errMsg } from '../lib/supabase'
 import { useStudio } from '../lib/studio'
 import { fmtTime } from '../lib/format'
+import { appUrl } from '../lib/url'
 
 /** Page ouverte en scannant le QR code de l'entrée : badge automatiquement. */
 export default function BadgePage() {
@@ -19,7 +20,7 @@ export default function BadgePage() {
     if (done.current) return
     done.current = true
     // On retire le jeton de l'URL (pas d'historique / partage accidentel)
-    history.replaceState(null, '', '/badge')
+    history.replaceState(null, '', appUrl('/badge'))
     if (!token) {
       setErr('Ce lien ne contient pas de QR code. Scanne celui affiché à l’entrée du studio.')
       return

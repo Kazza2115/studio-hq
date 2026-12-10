@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
 import { useStudio } from '../lib/studio'
 import { COLORS } from '../lib/constants'
+import { appUrl } from '../lib/url'
 import { LogOut, Monitor, Settings2, Share2 } from 'lucide-react'
 import MoodPicker from '../components/MoodPicker'
 import AvatarPicker from '../components/AvatarPicker'
+import WhatsappLink from '../components/WhatsappLink'
 import { Avatar, useToast } from '../components/ui'
 
 export default function ProfilePage() {
@@ -37,7 +39,7 @@ export default function ProfilePage() {
     toast('Mot de passe modifié')
   }
 
-  const inviteLink = invite ? `${location.origin}/?invite=${invite}` : ''
+  const inviteLink = invite ? appUrl(`/?invite=${invite}`) : ''
 
   return (
     <div className="page">
@@ -77,6 +79,7 @@ export default function ProfilePage() {
             <h2>Statut du jour</h2>
             <MoodPicker />
           </section>
+          <WhatsappLink />
           {invite && (
             <section className="card">
               <h2>Inviter un collègue</h2>

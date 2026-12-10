@@ -1,0 +1,16 @@
+# Service systemd (Raspberry Pi / serveur Linux)
+# sudo cp studio-bot.service /etc/systemd/system/ && sudo systemctl enable --now studio-bot
+[Unit]
+Description=Bot WhatsApp Studio HQ
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/home/pi/studio-hq/bot
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=5
+User=pi
+
+[Install]
+WantedBy=multi-user.target

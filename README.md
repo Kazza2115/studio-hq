@@ -19,6 +19,11 @@ Stack : React + Vite + TypeScript · Supabase (auth, Postgres, Realtime, Storage
 | Écran d’accueil | `/ecran` en plein écran sur une tablette : horloge, présents, QR code, résas, classement, message de bienvenue à chaque arrivée. |
 | Admin | Rôles (membre / admin / écran), salles & matériel, QR code imprimable et régénérable, code d’invitation, nom du studio, devise. |
 
+## Bot WhatsApp
+
+Le dossier [`bot/`](bot/README.md) contient l’assistant du groupe WhatsApp : « Studio, réserve la cabine demain 14h-17h »,
+« Studio, j’ai payé 24.50 de café pour tout le monde », « Studio, qui doit quoi ? »… Il agit dans l’appli au nom de la personne qui écrit.
+
 ## Installation
 
 1. **Supabase** : créer un projet, puis *SQL Editor* → coller `supabase/schema.sql` → *Run*
@@ -35,11 +40,22 @@ Stack : React + Vite + TypeScript · Supabase (auth, Postgres, Realtime, Storage
 5. **Premier compte** = admin (pas besoin de code). Les suivants s’inscrivent avec le **code d’invitation**
    (Profil → Inviter un collègue).
 
-## Déploiement (Cloudflare Pages)
+## Déploiement
 
-Le workflow `.github/workflows/deploy.yml` construit et publie à chaque push sur `main`.
-Secrets GitHub à créer : `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+### GitHub Pages (par défaut)
 
+`.github/workflows/pages.yml` publie l’appli sur `https://<compte>.github.io/studio-hq/` à chaque push sur `main`.
+
+1. *Settings → Pages → Source* : **GitHub Actions**.
+2. *Settings → Secrets and variables → Actions* : `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`.
+3. Supabase → *Authentication → URL Configuration* : ajouter `https://<compte>.github.io/studio-hq/` aux URLs de redirection.
+
+GitHub Pages sur un repo **privé** demande un compte GitHub Pro ; sur un repo public c’est gratuit
+(le code ne contient aucun secret : la clé « anon » de Supabase est publique par nature, les données sont protégées par les règles d’accès).
+
+### Cloudflare Pages (domaine perso)
+
+`.github/workflows/deploy.yml` (lancement manuel), secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` en plus.
 Alternative sans secrets Cloudflare : *Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git*,
 build `npm run build`, dossier `dist`, variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
 

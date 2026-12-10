@@ -1,3 +1,4 @@
+import { appUrl } from '../lib/url'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 
@@ -9,4 +10,4 @@ export default function QR({ value, size = 220, dark = '#1d1b2f', light = '#ffff
   return src ? <img src={src} width={size} height={size} alt="QR code pour badger" className="qr" /> : <div style={{ width: size, height: size }} />
 }
 
-export const badgeUrl = (token: string) => `${location.origin}/badge?t=${token}`
+export const badgeUrl = (token: string) => appUrl(`/badge?t=${token}`)

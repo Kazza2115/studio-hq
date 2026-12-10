@@ -1,0 +1,305 @@
+import type Anthropic from '@anthropic-ai/sdk'
+import { act, db, studio, type Member } from './db.js'
+import { addDays, chf, dayKey, fmt, zurichToIso } from './time.js'
+
+type Tool = Anthropic.Beta.Messages.BetaTool
+
+const SLOTS = ['journee', 'matin', 'aprem', 'soir']
+const CATEGORIES = ['courses', 'bouffe', 'boissons', 'loyer', 'abos', 'matos', 'deco', 'menage', 'transport', 'fete', 'autre']
+
+const day = { type: 'string', description: 'Date au format AAAA-MM-JJ' } as const
+const localTime = { type: 'string', description: 'Date et heure locales (Zurich) au format AAAA-MM-JJTHH:MM' } as const
+
+export const TOOLS: Tool[] = [
+  {
+    name: 'qui_est_au_studio',
+    description: 'Qui est au studio en ce moment (présences badgées), qui est déjà parti et qui est prévu aujourd’hui.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'voir_planning',
+    description: 'Présences prévues (planning) entre deux dates incluses.',
+    input_schema: { type: 'object', properties: { du: day, au: day }, required: ['du', 'au'], additionalProperties: false },
+  },
+  {
+    name: 'definir_ma_presence',
+    description: 'Indique (ou efface) la venue prévue de l’auteur du message un jour donné.',
+    input_schema: {
+      type: 'object',
+      properties: { jour: day, creneau: { type: 'string', enum: [...SLOTS, 'aucun'], description: 'journee, matin, aprem, soir, ou aucun pour effacer' } },
+      required: ['jour', 'creneau'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'badger',
+    description: 'Badge l’arrivée ou le départ de l’auteur du message (comme le bouton de l’appli).',
+    input_schema: { type: 'object', properties: { sens: { type: 'string', enum: ['arrivee', 'depart'] } }, required: ['sens'], additionalProperties: false },
+  },
+  {
+    name: 'voir_reservations',
+    description: 'Réservations de salles / matériel entre deux dates incluses (avec leurs identifiants).',
+    input_schema: { type: 'object', properties: { du: day, au: day }, required: ['du', 'au'], additionalProperties: false },
+  },
+  {
+    name: 'reserver',
+    description: 'Réserve une salle ou du matériel au nom de l’auteur du message. Échoue si le créneau est déjà pris.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        ressource_id: { type: 'integer', description: 'Identifiant de la ressource (voir la liste du contexte)' },
+        debut: localTime,
+        fin: localTime,
+        titre: { type: 'string', description: 'Objet de la réservation (optionnel)' },
+      },
+      required: ['ressource_id', 'debut', 'fin'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'annuler_reservation',
+    description: 'Annule une réservation (seulement celles de l’auteur, sauf s’il est admin). Utilise voir_reservations pour trouver l’identifiant.',
+    input_schema: { type: 'object', properties: { reservation_id: { type: 'integer' } }, required: ['reservation_id'], additionalProperties: false },
+  },
+  {
+    name: 'ajouter_depense',
+    description:
+      'Enregistre une dépense partagée. Par défaut : payée par l’auteur du message, répartie à parts égales entre tous les membres actifs. ' +
+      'Pour des montants différents par personne, utilise parts_montants (la somme doit égaler le montant).',
+    input_schema: {
+      type: 'object',
+      properties: {
+        titre: { type: 'string' },
+        montant: { type: 'number', description: 'Montant total en francs (ex. 24.50)' },
+        payeur_id: { type: 'string', description: 'Identifiant du membre qui a payé (par défaut l’auteur)' },
+        participants_ids: { type: 'array', items: { type: 'string' }, description: 'Membres concernés, parts égales (par défaut tous)' },
+        parts_montants: {
+          type: 'array',
+          description: 'Montants exacts par personne (remplace participants_ids)',
+          items: { type: 'object', properties: { membre_id: { type: 'string' }, montant: { type: 'number' } }, required: ['membre_id', 'montant'], additionalProperties: false },
+        },
+        categorie: { type: 'string', enum: CATEGORIES },
+        date: day,
+      },
+      required: ['titre', 'montant', 'categorie'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'enregistrer_remboursement',
+    description: 'Enregistre qu’un membre en a remboursé un autre (virement, TWINT, espèces…).',
+    input_schema: {
+      type: 'object',
+      properties: { de_id: { type: 'string' }, a_id: { type: 'string' }, montant: { type: 'number', description: 'En francs' } },
+      required: ['de_id', 'a_id', 'montant'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'voir_soldes',
+    description: 'Soldes de chacun et remboursements suggérés pour tout équilibrer (qui doit combien à qui).',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'dernieres_depenses',
+    description: 'Les dernières dépenses enregistrées.',
+    input_schema: { type: 'object', properties: { nombre: { type: 'integer', minimum: 1, maximum: 30 } }, additionalProperties: false },
+  },
+  {
+    name: 'liste_de_courses',
+    description: 'Consulte la liste de courses, y ajoute un article, ou marque un article comme acheté.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['voir', 'ajouter', 'acheter'] },
+        article: { type: 'string', description: 'Libellé à ajouter (action ajouter)' },
+        article_id: { type: 'integer', description: 'Identifiant de l’article acheté (action acheter)' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+  },
+]
+
+const cents = (francs: number) => {
+  const c = Math.round(Number(francs) * 100)
+  if (!Number.isFinite(c) || c <= 0) throw new Error('Montant invalide')
+  return c
+}
+
+/** Exécute un outil pour le compte de `me`. Retourne un texte destiné à Claude. */
+export async function runTool(name: string, input: Record<string, any>, me: Member): Promise<string> {
+  const { members, resources } = await studio()
+  const nameOf = (id: string) => members.find((m) => m.id === id)?.display_name || 'ancien membre'
+  const resName = (id: number) => resources.find((r) => r.id === id)?.name || `ressource ${id}`
+  const assertMember = (id: string) => {
+    if (!members.some((m) => m.id === id)) throw new Error(`Membre inconnu : ${id}`)
+    return id
+  }
+
+  switch (name) {
+    case 'qui_est_au_studio': {
+      const today = dayKey()
+      const [c, p] = await Promise.all([
+        db.from('checkins').select('user_id, checked_in_at, checked_out_at, method').eq('day', today).order('checked_in_at'),
+        db.from('presence_plans').select('user_id, slot').eq('day', today),
+      ])
+      const rows = c.data || []
+      const present = rows.filter((r) => !r.checked_out_at)
+      const gone = [...new Set(rows.filter((r) => r.checked_out_at && !present.some((x) => x.user_id === r.user_id)).map((r) => nameOf(r.user_id)))]
+      const expected = (p.data || []).filter((x) => !present.some((r) => r.user_id === x.user_id))
+      return JSON.stringify({
+        au_studio: present.map((r) => ({ nom: nameOf(r.user_id), depuis: fmt(r.checked_in_at, { hour: '2-digit', minute: '2-digit' }), via: r.method })),
+        deja_partis: gone,
+        attendus: expected.map((x) => ({ nom: nameOf(x.user_id), creneau: x.slot })),
+      })
+    }
+    case 'voir_planning': {
+      const { data, error } = await db.from('presence_plans').select('user_id, day, slot').gte('day', input.du).lte('day', input.au).order('day')
+      if (error) throw error
+      return JSON.stringify((data || []).map((r) => ({ jour: r.day, nom: nameOf(r.user_id), creneau: r.slot })))
+    }
+    case 'definir_ma_presence': {
+      await act(me.id, 'plan_set', { day: input.jour, slot: input.creneau === 'aucun' ? '' : input.creneau })
+      return 'OK'
+    }
+    case 'badger': {
+      const r = await act(me.id, input.sens === 'depart' ? 'badge_out' : 'badge_in')
+      return JSON.stringify(r)
+    }
+    case 'voir_reservations': {
+      const from = zurichToIso(`${input.du}T00:00`)
+      const to = zurichToIso(`${addDays(input.au, 1)}T00:00`)
+      const { data, error } = await db.from('bookings').select('id, resource_id, user_id, starts_at, ends_at, title').lt('starts_at', to).gt('ends_at', from).order('starts_at')
+      if (error) throw error
+      return JSON.stringify(
+        (data || []).map((b) => ({
+          id: b.id,
+          ressource: resName(b.resource_id),
+          par: nameOf(b.user_id),
+          debut: fmt(b.starts_at),
+          fin: fmt(b.ends_at, { hour: '2-digit', minute: '2-digit' }),
+          titre: b.title,
+        })),
+      )
+    }
+    case 'reserver': {
+      if (!resources.some((r) => r.id === input.ressource_id)) throw new Error('Ressource inconnue')
+      let end = input.fin as string
+      if (end <= input.debut) end = `${addDays(String(input.debut).slice(0, 10), 1)}${end.slice(10)}` // ex. 22:00 → 01:00
+      const r = await act<{ booking_id: number }>(me.id, 'booking_create', {
+        resource_id: input.ressource_id,
+        starts_at: zurichToIso(input.debut),
+        ends_at: zurichToIso(end),
+        title: input.titre || null,
+      })
+      return JSON.stringify({ ok: true, reservation_id: r.booking_id, ressource: resName(input.ressource_id), debut: input.debut, fin: end })
+    }
+    case 'annuler_reservation': {
+      await act(me.id, 'booking_cancel', { booking_id: input.reservation_id })
+      return 'Réservation annulée'
+    }
+    case 'ajouter_depense': {
+      const amount = cents(input.montant)
+      const paidBy = assertMember(input.payeur_id || me.id)
+      let split_mode = 'equal'
+      let participants: { user_id: string; amount_cents?: number }[]
+      if (Array.isArray(input.parts_montants) && input.parts_montants.length) {
+        split_mode = 'amounts'
+        participants = input.parts_montants.map((p: any) => ({ user_id: assertMember(p.membre_id), amount_cents: cents(p.montant) }))
+      } else {
+        const ids: string[] = Array.isArray(input.participants_ids) && input.participants_ids.length ? input.participants_ids : members.map((m) => m.id)
+        participants = ids.map((id) => ({ user_id: assertMember(id) }))
+      }
+      const r = await act<{ expense_id: string }>(me.id, 'expense_save', {
+        kind: 'expense',
+        title: input.titre,
+        amount_cents: amount,
+        paid_by: paidBy,
+        spent_on: input.date || dayKey(),
+        category: input.categorie,
+        split_mode,
+        participants,
+        note: 'Ajoutée via WhatsApp',
+      })
+      const shares = await db.from('expense_shares').select('user_id, amount_cents').eq('expense_id', r.expense_id)
+      return JSON.stringify({
+        ok: true,
+        montant: chf(amount),
+        paye_par: nameOf(paidBy),
+        parts: (shares.data || []).map((s) => `${nameOf(s.user_id)} ${chf(s.amount_cents)}`),
+      })
+    }
+    case 'enregistrer_remboursement': {
+      await act(me.id, 'expense_save', {
+        kind: 'transfer',
+        title: 'Remboursement',
+        amount_cents: cents(input.montant),
+        paid_by: assertMember(input.de_id),
+        participants: [{ user_id: assertMember(input.a_id) }],
+        note: 'Ajouté via WhatsApp',
+      })
+      return `Remboursement enregistré : ${nameOf(input.de_id)} → ${nameOf(input.a_id)} ${chf(cents(input.montant))}`
+    }
+    case 'voir_soldes': {
+      const { data, error } = await db.from('balances').select('user_id, balance_cents')
+      if (error) throw error
+      const rows = (data || []).map((b) => ({ user_id: b.user_id as string, balance_cents: Number(b.balance_cents) }))
+      return JSON.stringify({
+        soldes: rows.filter((b) => b.balance_cents !== 0).map((b) => ({ nom: nameOf(b.user_id), solde: chf(b.balance_cents) })),
+        remboursements_suggeres: settle(rows).map((t) => `${nameOf(t.from)} doit ${chf(t.cents)} à ${nameOf(t.to)}`),
+        legende: 'solde positif = on doit de l’argent à cette personne',
+      })
+    }
+    case 'dernieres_depenses': {
+      const { data, error } = await db
+        .from('expenses')
+        .select('title, amount_cents, paid_by, spent_on, kind, expense_shares(user_id)')
+        .order('created_at', { ascending: false })
+        .limit(input.nombre || 8)
+      if (error) throw error
+      return JSON.stringify(
+        (data || []).map((e: any) => ({
+          date: e.spent_on,
+          titre: e.kind === 'transfer' ? `Remboursement ${nameOf(e.paid_by)} → ${nameOf(e.expense_shares[0]?.user_id)}` : e.title,
+          montant: chf(e.amount_cents),
+          paye_par: nameOf(e.paid_by),
+          nb_personnes: e.expense_shares.length,
+        })),
+      )
+    }
+    case 'liste_de_courses': {
+      if (input.action === 'ajouter') {
+        if (!input.article) throw new Error('Article manquant')
+        await act(me.id, 'shopping_add', { label: String(input.article).slice(0, 60) })
+        return 'Ajouté'
+      }
+      if (input.action === 'acheter') {
+        await act(me.id, 'shopping_done', { item_id: input.article_id })
+        return 'Marqué comme acheté'
+      }
+      const { data } = await db.from('shopping_items').select('id, label, added_by').is('done_at', null).order('created_at')
+      return JSON.stringify((data || []).map((i) => ({ id: i.id, article: i.label, ajoute_par: nameOf(i.added_by) })))
+    }
+    default:
+      throw new Error(`Outil inconnu : ${name}`)
+  }
+}
+
+/** Nombre minimal (glouton) de virements pour tout équilibrer */
+function settle(balances: { user_id: string; balance_cents: number }[]) {
+  const cred = balances.filter((b) => b.balance_cents > 0).map((b) => ({ id: b.user_id, v: b.balance_cents })).sort((a, b) => b.v - a.v)
+  const debt = balances.filter((b) => b.balance_cents < 0).map((b) => ({ id: b.user_id, v: -b.balance_cents })).sort((a, b) => b.v - a.v)
+  const out: { from: string; to: string; cents: number }[] = []
+  let i = 0
+  let j = 0
+  while (i < debt.length && j < cred.length) {
+    const a = Math.min(debt[i].v, cred[j].v)
+    if (a > 0) out.push({ from: debt[i].id, to: cred[j].id, cents: a })
+    debt[i].v -= a
+    cred[j].v -= a
+    if (debt[i].v === 0) i++
+    if (cred[j].v === 0) j++
+  }
+  return out
+}

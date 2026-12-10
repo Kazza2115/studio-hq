@@ -557,6 +557,122 @@ create policy avatars_delete on storage.objects for delete to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------------------------------------------------------------------------
+-- Bot WhatsApp
+--   Chaque membre lie son compte WhatsApp avec un code à usage unique
+--   (Profil → Lier WhatsApp), puis le bot agit en son nom via bot_exec().
+--   Les fonctions bot_* ne sont exécutables qu'avec la clé service_role (serveur du bot).
+-- ---------------------------------------------------------------------------
+create table if not exists public.whatsapp_links (
+  jid        text primary key,  -- identifiant WhatsApp (numéro ou identifiant anonyme « LID »)
+  user_id    uuid not null references public.profiles on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.whatsapp_links enable row level security;
+drop policy if exists wa_links_select on public.whatsapp_links;
+create policy wa_links_select on public.whatsapp_links for select to authenticated using (user_id = auth.uid());
+drop policy if exists wa_links_delete on public.whatsapp_links;
+create policy wa_links_delete on public.whatsapp_links for delete to authenticated using (user_id = auth.uid());
+
+create table if not exists public.whatsapp_link_codes (
+  code       text primary key,
+  user_id    uuid not null references public.profiles on delete cascade,
+  expires_at timestamptz not null
+);
+alter table public.whatsapp_link_codes enable row level security; -- aucune policy : accès via RPC
+
+create or replace function public.create_whatsapp_link_code() returns text
+language plpgsql security definer set search_path = public as $$
+declare v_code text;
+begin
+  if auth.uid() is null then raise exception 'Non connecté'; end if;
+  delete from whatsapp_link_codes where user_id = auth.uid() or expires_at < now();
+  loop
+    v_code := lpad(floor(random() * 1000000)::int::text, 6, '0');
+    insert into whatsapp_link_codes (code, user_id, expires_at)
+    values (v_code, auth.uid(), now() + interval '15 minutes')
+    on conflict do nothing;
+    exit when found;
+  end loop;
+  return v_code;
+end $$;
+
+create or replace function public.bot_link_whatsapp(p_jids text[], p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid;
+begin
+  select user_id into v_uid from whatsapp_link_codes where code = trim(p_code) and expires_at > now();
+  if v_uid is null then raise exception 'Code invalide ou expiré'; end if;
+  insert into whatsapp_links (jid, user_id)
+  select distinct j, v_uid from unnest(p_jids) j where coalesce(j, '') <> ''
+  on conflict (jid) do update set user_id = excluded.user_id;
+  delete from whatsapp_link_codes where code = trim(p_code);
+  return (select json_build_object('user_id', id, 'display_name', display_name) from profiles where id = v_uid);
+end $$;
+
+-- Exécute une action au nom d'un membre : les règles habituelles s'appliquent
+-- (auth.uid() = ce membre pendant l'appel).
+create or replace function public.bot_exec(p_user uuid, p_action text, p_args jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_res jsonb;
+  v_id  bigint;
+begin
+  if not exists (select 1 from profiles where id = p_user and active and role <> 'kiosk') then
+    raise exception 'Membre inconnu ou désactivé';
+  end if;
+  perform set_config('request.jwt.claim.sub', p_user::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+
+  case p_action
+    when 'badge_in' then
+      v_res := to_jsonb(public.badge_in(null));
+    when 'badge_out' then
+      v_res := to_jsonb(public.badge_out());
+    when 'booking_create' then
+      insert into bookings (resource_id, user_id, starts_at, ends_at, title)
+      values ((p_args ->> 'resource_id')::bigint, p_user, (p_args ->> 'starts_at')::timestamptz,
+              (p_args ->> 'ends_at')::timestamptz, nullif(trim(coalesce(p_args ->> 'title', '')), ''))
+      returning id into v_id;
+      v_res := jsonb_build_object('booking_id', v_id);
+    when 'booking_cancel' then
+      delete from bookings where id = (p_args ->> 'booking_id')::bigint and (user_id = p_user or public.is_admin())
+      returning id into v_id;
+      if v_id is null then raise exception 'Réservation introuvable ou appartenant à quelqu''un d''autre'; end if;
+      v_res := jsonb_build_object('cancelled', v_id);
+    when 'expense_save' then
+      v_res := jsonb_build_object('expense_id', public.save_expense(p_args));
+    when 'plan_set' then
+      if coalesce(p_args ->> 'slot', '') = '' then
+        delete from presence_plans where user_id = p_user and day = (p_args ->> 'day')::date;
+      else
+        insert into presence_plans (user_id, day, slot) values (p_user, (p_args ->> 'day')::date, p_args ->> 'slot')
+        on conflict (user_id, day) do update set slot = excluded.slot;
+      end if;
+      v_res := jsonb_build_object('ok', true);
+    when 'shopping_add' then
+      insert into shopping_items (label, added_by) values (trim(p_args ->> 'label'), p_user) returning id into v_id;
+      v_res := jsonb_build_object('item_id', v_id);
+    when 'shopping_done' then
+      update shopping_items set done_at = now(), done_by = p_user
+       where id = (p_args ->> 'item_id')::bigint and done_at is null returning id into v_id;
+      if v_id is null then raise exception 'Article introuvable ou déjà acheté'; end if;
+      v_res := jsonb_build_object('ok', true);
+    else
+      raise exception 'Action inconnue : %', p_action;
+  end case;
+  return v_res;
+end $$;
+
+revoke execute on function public.bot_link_whatsapp(text[], text) from public, anon, authenticated;
+revoke execute on function public.bot_exec(uuid, text, jsonb) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.bot_link_whatsapp(text[], text) to service_role;
+    grant execute on function public.bot_exec(uuid, text, jsonb) to service_role;
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
 -- Temps réel
 -- ---------------------------------------------------------------------------
 do $$

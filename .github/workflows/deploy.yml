@@ -1,11 +1,10 @@
 name: Deploy to Cloudflare Pages
 
-# Build + déploiement à chaque push sur main.
+# Alternative à GitHub Pages (domaine perso, ex. studio.mondomaine.ch) — lancement manuel.
+# Pour l'activer à chaque push, ajouter : push: { branches: [main] }
 # Secrets à créer dans GitHub → Settings → Secrets and variables → Actions :
 #   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { supabase, errMsg } from '../lib/supabase'
 import { COLORS } from '../lib/constants'
+import { appUrl } from '../lib/url'
 
 export default function Login() {
   const params = new URLSearchParams(location.search)
@@ -26,12 +27,12 @@ export default function Login() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { display_name: name, color, invite_code: invite }, emailRedirectTo: location.origin },
+          options: { data: { display_name: name, color, invite_code: invite }, emailRedirectTo: appUrl('/') },
         })
         if (error) throw error
         if (!data.session) setMsg({ ok: true, text: 'Compte créé. Clique sur le lien reçu par email pour l’activer.' })
       } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/profil' })
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: appUrl('/profil') })
         if (error) throw error
         setMsg({ ok: true, text: 'Email envoyé. Suis le lien pour choisir un nouveau mot de passe.' })
       }
