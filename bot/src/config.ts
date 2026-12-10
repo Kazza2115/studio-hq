@@ -1,8 +1,9 @@
 import { readFileSync, existsSync } from 'node:fs'
 
-// Chargement minimal d'un fichier .env (sans dépendance)
-if (existsSync('.env')) {
-  for (const line of readFileSync('.env', 'utf8').split('\n')) {
+// Chargement minimal du fichier de configuration (sans dépendance) : .env ou config.txt
+const configFile = ['.env', 'config.txt', 'config.txt.txt'].find((f) => existsSync(f))
+if (configFile) {
+  for (const line of readFileSync(configFile, 'utf8').split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/)
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '')
   }
@@ -10,7 +11,7 @@ if (existsSync('.env')) {
 
 function need(name: string): string {
   const v = process.env[name]
-  if (!v) throw new Error(`Variable d'environnement manquante : ${name} (voir .env.example)`)
+  if (!v) throw new Error(`Clé manquante : ${name}. Complète-la dans config.txt (modèle : config.example.txt).`)
   return v
 }
 

@@ -1,4 +1,5 @@
-# Supabase → Project Settings → API (la clé service_role reste sur le serveur du bot, jamais dans l'appli web)
+# Copie ce fichier en « config.txt » (même dossier) et complète les 2 clés vides.
+# Supabase : la clé secrète reste sur cet ordinateur, jamais dans l’appli web ni sur GitHub.
 SUPABASE_URL=https://ukypspiahqsfdiufandu.supabase.co
 # Supabase → Project Settings → API Keys → clé « secret » (ou « service_role »). Ne jamais la partager.
 SUPABASE_SERVICE_ROLE_KEY=

@@ -3,3 +3,5 @@ dist
 auth
 .env
 *.log
+config.txt
+config.txt.txt

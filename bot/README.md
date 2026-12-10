@@ -32,7 +32,7 @@ WhatsApp n’autorise pas officiellement les bots dans les groupes. Ce bot se co
 ### 2. Le bot, sur l’ordinateur
 1. Installe **Node.js** (version LTS) : https://nodejs.org
 2. Télécharge le code : https://github.com/Kazza2115/studio-hq → *Code* → *Download ZIP*, puis décompresse-le.
-3. Dans le dossier `bot`, copie `.env.example` en `.env` et complète les 2 clés :
+3. Dans le dossier `bot`, copie `config.example.txt` en **`config.txt`** et complète les 2 clés :
    - `SUPABASE_SERVICE_ROLE_KEY` : Supabase → projet Studio HQ → *Project Settings → API Keys* → clé secrète ;
    - `ANTHROPIC_API_KEY` : Claude Console → *Obtenir une clé API*.
 4. Ouvre un terminal dans le dossier `bot` (Windows : clic droit → *Ouvrir dans le terminal* ; Mac : Terminal, puis `cd ` et glisse le dossier) :
@@ -41,7 +41,7 @@ WhatsApp n’autorise pas officiellement les bots dans les groupes. Ce bot se co
    npm start
    ```
 5. Un QR code s’affiche. Sur l’iPhone : **WhatsApp Business → Réglages → Appareils connectés → Connecter un appareil**, et scanne-le.
-   Si le QR code s’affiche mal, ajoute `WA_PAIRING_NUMBER=41791234567` (le numéro du bot) dans `.env` et relance :
+   Si le QR code s’affiche mal, ajoute `WA_PAIRING_NUMBER=41791234567` (le numéro du bot) dans `config.txt` et relance :
    un code s’affiche, à saisir via *Connecter un appareil → Lier avec le numéro de téléphone*.
 6. ✅ « Connecté à WhatsApp » : le bot répond tant que l’ordinateur est allumé (désactive la mise en veille pendant les tests).
 
@@ -49,7 +49,7 @@ WhatsApp n’autorise pas officiellement les bots dans les groupes. Ce bot se co
 Dans l’appli : *Profil → Bot WhatsApp → Lier mon WhatsApp*, puis envoie « Studio lier 123456 » dans le groupe.
 Ensuite : « Studio, session demain 16h avec Degzzy » 🎉
 
-Optionnel : envoie « Studio groupe » dans le groupe et mets l’identifiant obtenu dans `WA_ALLOWED_GROUPS` (fichier `.env`),
+Optionnel : envoie « Studio groupe » dans le groupe et mets l’identifiant obtenu dans `WA_ALLOWED_GROUPS` (fichier `config.txt`),
 pour que le bot n’écoute que ce groupe.
 
 ## Où le faire tourner
@@ -57,9 +57,9 @@ pour que le bot n’écoute que ce groupe.
 Le bot doit tourner en continu (connexion WhatsApp permanente) :
 
 - **Raspberry Pi** au studio (~100 CHF), qui peut aussi afficher l’écran d’accueil de l’entrée : `studio-bot.service` fournit le service systemd.
-- **Petit serveur** (VPS ~5 €/mois) : `docker build -t studio-bot . && docker run -d --restart=always --env-file .env -v $PWD/auth:/app/auth studio-bot`.
+- **Petit serveur** (VPS ~5 €/mois) : `docker build -t studio-bot . && docker run -d --restart=always --env-file config.txt -v $PWD/auth:/app/auth studio-bot`.
 
 ## Coût
 
 Claude Opus 5.5 avec un effort de réflexion « low » : quelques centimes par demande, donc en général **moins de 5 CHF/mois** pour un studio.
-Réglable avec `CLAUDE_EFFORT` (`low` / `medium` / `high`) et `CLAUDE_MODEL` dans `.env`.
+Réglable avec `CLAUDE_EFFORT` (`low` / `medium` / `high`) et `CLAUDE_MODEL` dans `config.txt`.
