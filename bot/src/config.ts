@@ -30,5 +30,6 @@ export const config = {
   trigger: process.env.BOT_TRIGGER || 'Bot Studio',
   appUrl: (process.env.APP_URL || 'https://kazza2115.github.io/studio-hq').replace(/\/$/, ''),
   authDir: process.env.WA_AUTH_DIR || 'auth',
-  model: process.env.CLAUDE_MODEL || 'claude-opus-5-5',
+  // Haiku 5.5 : rapide et ~40× moins cher qu'Opus. Autres choix : claude-sonnet-5-5, claude-opus-5-5
+  model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5',
 }

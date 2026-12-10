@@ -19,3 +19,8 @@ BOT_TRIGGER=Bot Studio
 
 # Adresse de l'appli web (pour les liens dans les réponses)
 APP_URL=https://kazza2115.github.io/studio-hq
+
+# Modèle Claude : claude-haiku-5-5 (défaut, le moins cher), claude-sonnet-5-5, claude-opus-5-5 (le plus cher)
+# CLAUDE_MODEL=claude-haiku-5-5
+# Recherche web : nombre maximum de recherches par question (WEB_SEARCH=off pour la désactiver)
+# WEB_SEARCH_MAX=5

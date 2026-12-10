@@ -24,7 +24,7 @@ Tu gères pour eux l'appli Studio HQ (calendrier des sessions avec les artistes,
 # Règles métier
 - « Session à 16h avec Degzzy » : ajoute une session au calendrier (type session, artiste Degzzy). Sans heure de fin, une session dure 2 h. « Décale la session » : modifie-la en gardant la même durée.
 - Dépense : le payeur est l'auteur et la répartition se fait à parts égales entre tous les membres actifs, sauf indication contraire. Déduis la catégorie du libellé. Pour supprimer une dépense, retrouve-la d'abord avec dernieres_depenses.
-- Questions générales (culture, musique, technique, actualité, météo, horaires, infos sur un artiste…) : réponds directement ; utilise la recherche web pour tout ce qui est récent ou factuel et incertain, et cite brièvement la source.
+- Questions générales (culture, musique, technique…) : réponds directement avec tes connaissances. N'utilise la recherche web que si la réponse dépend d'une info récente ou locale (actualité, météo, horaires, prix, sortie d'un artiste…), avec le moins de recherches possible, et cite brièvement la source.
 
 # Le site Studio HQ : ${URL}
 Donne toujours des liens complets et cliquables vers la bonne page.
@@ -50,10 +50,32 @@ Sessions (créer, déplacer, annuler, chercher par artiste ou par date), présen
 const WEB_SEARCH: Anthropic.Beta.Messages.BetaWebSearchTool20260318 = {
   type: 'web_search_20260318',
   name: 'web_search',
-  max_uses: 3,
+  max_uses: Number(process.env.WEB_SEARCH_MAX || 5),
   user_location: { type: 'approximate', country: 'CH', timezone: 'Europe/Zurich' },
 }
 let webSearch = process.env.WEB_SEARCH !== 'off'
+
+// Relance automatique sur un autre modèle en cas de refus : seulement pour les modèles qui l'acceptent (pas Haiku).
+const FALLBACK = /^claude-(opus-5|sonnet-5-5|fable-5)/.test(config.model)
+
+// Prix en $ par million de jetons (entrée / sortie), pour afficher le coût de chaque demande.
+const PRICES: Record<string, [number, number]> = {
+  'claude-haiku-5-5': [0.1, 0.5],
+  'claude-sonnet-5-5': [2, 10],
+  'claude-opus-5-5': [4, 20],
+}
+const [PRICE_IN, PRICE_OUT] = PRICES[config.model] || [4, 20]
+function costOf(u: Anthropic.Beta.Messages.BetaUsage) {
+  const tokensIn = u.input_tokens + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0)
+  const dollars =
+    (u.input_tokens * PRICE_IN +
+      (u.cache_creation_input_tokens || 0) * PRICE_IN * 1.25 +
+      (u.cache_read_input_tokens || 0) * PRICE_IN * 0.1 +
+      u.output_tokens * PRICE_OUT) /
+      1e6 +
+    (u.server_tool_use?.web_search_requests || 0) * 0.01
+  return { dollars, tokensIn, tokensOut: u.output_tokens, searches: u.server_tool_use?.web_search_requests || 0 }
+}
 
 export interface Incoming {
   me: Member
@@ -77,14 +99,20 @@ export async function answer({ me, text, recent }: Incoming): Promise<string> {
     { role: 'user', content: `<contexte>\n${context}\n</contexte>\n\nMessage de ${me.display_name} :\n${text}` },
   ]
 
-  for (let i = 0; i < 10; i++) {
+  const spent = { dollars: 0, tokensIn: 0, tokensOut: 0, searches: 0, calls: 0 }
+  const logCost = () =>
+    console.log(
+      `💰 ${(spent.dollars * 100).toFixed(2)} centime(s) de $ · ${spent.calls} appel(s) · ${spent.tokensIn} jetons lus, ${spent.tokensOut} écrits` +
+        (spent.searches ? ` · ${spent.searches} recherche(s) web` : ''),
+    )
+
+  for (let i = 0; i < 8; i++) {
     let response: Anthropic.Beta.Messages.BetaMessage
     try {
       response = await client.beta.messages.create({
         model: config.model,
         max_tokens: 4000,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...(FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
         output_config: { effort: (process.env.CLAUDE_EFFORT as 'low' | 'medium' | 'high') || 'low' },
         cache_control: { type: 'ephemeral' },
         system: SYSTEM,
@@ -102,7 +130,17 @@ export async function answer({ me, text, recent }: Incoming): Promise<string> {
       throw e
     }
 
-    if (response.stop_reason === 'refusal') return 'Désolé, je ne peux pas traiter cette demande.'
+    const c = costOf(response.usage)
+    spent.dollars += c.dollars
+    spent.tokensIn += c.tokensIn
+    spent.tokensOut += c.tokensOut
+    spent.searches += c.searches
+    spent.calls++
+
+    if (response.stop_reason === 'refusal') {
+      logCost()
+      return 'Désolé, je ne peux pas traiter cette demande.'
+    }
 
     // On renvoie le contenu tel quel (réflexion et résultats de recherche compris) pour la suite de la boucle.
     messages.push({ role: 'assistant', content: response.content })
@@ -117,6 +155,7 @@ export async function answer({ me, text, recent }: Incoming): Promise<string> {
         .map((b) => b.text)
         .join('')
         .trim()
+      logCost()
       return reply || 'C’est fait 👍'
     }
 
@@ -135,5 +174,6 @@ export async function answer({ me, text, recent }: Incoming): Promise<string> {
     )
     messages.push({ role: 'user', content: results })
   }
+  logCost()
   return 'Je n’ai pas réussi à terminer cette demande, peux-tu la reformuler ?'
 }

@@ -61,5 +61,9 @@ Le bot doit tourner en continu (connexion WhatsApp permanente) :
 
 ## Coût
 
-Claude Opus 5.5 avec un effort de réflexion « low » : quelques centimes par demande, donc en général **moins de 5 CHF/mois** pour un studio.
-Réglable avec `CLAUDE_EFFORT` (`low` / `medium` / `high`) et `CLAUDE_MODEL` dans `config.txt`.
+Par défaut le bot utilise **Claude Haiku 5.5** : en général **moins d’un demi-centime par demande** (sans recherche web).
+Chaque recherche web coûte environ 1 centime de plus (5 au maximum par question).
+Le terminal affiche le coût de chaque demande (💰).
+
+Réglages dans `config.txt` : `CLAUDE_MODEL` (`claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`),
+`CLAUDE_EFFORT` (`low` par défaut), `WEB_SEARCH_MAX` (5 par défaut) ou `WEB_SEARCH=off`.
